@@ -117,6 +117,9 @@ def static_file(path: str):
     target = (WEB / path).resolve()
     if path.startswith("api/") or WEB.resolve() not in target.parents or not target.is_file():
         abort(404)
+    # Windows can register .mjs as text/plain, which browsers reject for module workers.
+    if target.suffix.lower() == ".mjs":
+        return send_from_directory(WEB, path, mimetype="text/javascript")
     return send_from_directory(WEB, path)
 
 
