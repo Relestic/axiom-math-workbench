@@ -1,6 +1,7 @@
+import { personal } from "../personal";
 import type { GraphEdge, GraphNode } from "../../domain/types";
 
-export const offlineNodes: GraphNode[] = [
+export const offlineNodes: GraphNode[] = personal ? [] : [
   {
     id: "real",
     name: "实数完备性",
@@ -273,7 +274,7 @@ export const offlineNodes: GraphNode[] = [
   },
 ];
 
-export const offlineEdges: GraphEdge[] = [
+export const offlineEdges: GraphEdge[] = personal ? [] : [
   ["real", "sequence", "prerequisite"],
   ["sequence", "limit", "prerequisite"],
   ["limit", "continuity", "prerequisite"],

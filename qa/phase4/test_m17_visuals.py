@@ -1,4 +1,4 @@
-"""Follow real desk selections and Hiyori batches across independent card editors."""
+"""Follow real desk selections and 小刻 batches across independent card editors."""
 from playwright.sync_api import expect
 from fake_deepseek import DUMMY_KEY
 from workstation import bootstrap, drag_pdf, export_zip, restore_into_clean_workstation
@@ -71,8 +71,8 @@ def test_legacy_card_backfill_companion_reveal_and_single_undo(page, server):
         {"type": "remove_diagram_node", "id": "p"},
         {"type": "set_diagram_view", "viewBox": dict(box, yMax=3)},
     ]
-    page.route("**/ai/companion", lambda r: r.fulfill(json={"display_markdown": "观察辅助点", "spoken_text": "观察辅助点", "actions": actions}))
-    page.get_by_role("textbox", name="向 Hiyori 提问").fill("请绘制辅助图解")
+    page.route("**/ai/companion", lambda r: r.fulfill(json={"display_markdown": "观察辅助点", "actions": actions}))
+    page.get_by_role("textbox", name="向小刻提问").fill("请绘制辅助图解")
     page.get_by_role("button", name="发送", exact=True).click()
     expect(figure).to_be_visible()
     expect(figure).to_contain_text("辅助构造")
@@ -101,7 +101,7 @@ def test_imported_card_surface_and_hiyori_diagram_survive_full_archive(page, ser
     server.use_mock_deepseek([
         {"contains": ["根据提供的教材原文生成中文知识卡片"], "reply": {"cards": [card]}},
         {"contains": ["选择一种教学配图"], "reply": {"board": "surface", "surfaceScene": {"expression": "x*y"}}},
-        {"question": question, "reply": {"display_markdown": "观察高度为零时的截面。", "spoken_text": "观察截面。",
+        {"question": question, "reply": {"display_markdown": "观察高度为零时的截面。",
                                        "actions": [{"type": "set_diagram", "scene": diagram}]}},
     ])
     assert page.request.put(server.url + "/api/v1/ai/key", data={"api_key": DUMMY_KEY, "model": "deepseek-flash"}).ok
@@ -120,7 +120,7 @@ def test_imported_card_surface_and_hiyori_diagram_survive_full_archive(page, ser
     saved = bootstrap(page, server)["cards"][0]
     assert saved["visual"]["surfaceScene"]["expression"] == "x*y"
     page.get_by_label("翻到卡片自动精配").uncheck()
-    page.get_by_role("textbox", name="向 Hiyori 提问").fill(question)
+    page.get_by_role("textbox", name="向小刻提问").fill(question)
     page.get_by_role("button", name="发送", exact=True).click()
     expect(page.locator(".diagram-figure")).to_contain_text(diagram["title"])
     archive = tmp_path / "visuals.zip"

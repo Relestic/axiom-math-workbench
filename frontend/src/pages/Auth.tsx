@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ArrowRight,
   BookOpenCheck,
   CircleAlert,
   LoaderCircle,
@@ -18,8 +17,8 @@ import "./auth.css";
 export default function AuthScreen() {
   const { login, register, enterOffline, busy, error } = useSession();
   const [registering, setRegistering] = useState(false);
-  const [email, setEmail] = useState("demo@axiom.local");
-  const [password, setPassword] = useState("axiom-demo-2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [invite, setInvite] = useState("");
   const [localError, setLocalError] = useState("");
@@ -39,15 +38,6 @@ export default function AuthScreen() {
       }
     } catch {
       /* The session provider exposes the server message. */
-    }
-  };
-
-  const demo = async () => {
-    setLocalError("");
-    try {
-      await login("demo@axiom.local", "axiom-demo-2026");
-    } catch {
-      /* handled by the provider */
     }
   };
 
@@ -185,13 +175,6 @@ export default function AuthScreen() {
               {busy ? "正在连接后端…" : registering ? "注册并进入" : "登录"}
             </button>
           </form>
-
-          {!registering && (
-            <button className="auth-demo" onClick={demo} disabled={busy}>
-              使用演示学生账号快速进入
-              <ArrowRight size={15} />
-            </button>
-          )}
 
           <div className="auth-divider">
             <span>或者</span>

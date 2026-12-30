@@ -12,7 +12,7 @@ export function WorkspaceHeader({
         <div>
           <span className="badge">自由函数工作区 · 数学分析</span>
           <h1>先有问题，再有图像。</h1>
-          <p>可在右侧向 Hiyori 描述想观察的函数或图像变化。</p>
+          <p>可在右侧向 小刻 描述想观察的函数或图像变化。</p>
         </div>
         <div className="button-row">
           <button className="btn primary" onClick={state.save}>

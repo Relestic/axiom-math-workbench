@@ -103,11 +103,11 @@ CONSOLE_HTML = r"""<!doctype html>
 <main>
   <section class="card login">
     <h2>登录</h2>
-    <div><label>邮箱</label><input class="email" id="email" value="demo@axiom.local" autocomplete="username" /></div>
-    <div><label>密码</label><input class="password" id="password" type="password" value="axiom-demo-2026" autocomplete="current-password" /></div>
+    <div><label>邮箱</label><input class="email" id="email" value="" autocomplete="username" /></div>
+    <div><label>密码</label><input class="password" id="password" type="password" value="" autocomplete="current-password" /></div>
     <button class="primary" id="loginBtn" onclick="login()">登录</button>
     <span class="status" id="authStatus">未登录</span>
-    <span class="hint" style="margin:0 0 0 auto">管理员：admin@axiom.local / axiom-admin-2026</span>
+
   </section>
 
   <div class="grid">

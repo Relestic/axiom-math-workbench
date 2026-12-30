@@ -1022,7 +1022,7 @@ export default function Exploration({ onNavigate, onSaveNote, notify, onBoardAct
         <div>
           <h1>{title}</h1>
           <p className="muted">
-            拖动参数观察经典示例。在右侧请 Hiyori 改图时，将打开自由函数工作区。
+            拖动参数观察经典示例。在右侧请 小刻 改图时，将打开自由函数工作区。
           </p>
         </div>
       </div>

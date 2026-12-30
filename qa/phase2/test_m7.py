@@ -145,10 +145,10 @@ def test_narrow_switch_preserves_unsubmitted_drafts_on_both_sides(page, server):
 def test_long_local_conversation_only_scrolls_the_transcript(page, server):
     page.goto(server.url + "/#desk/proof")
     stage = page.locator(".companion-stage")
-    canvas = stage.locator("canvas")
+    canvas = stage.locator("svg.kay-view")
     expect(canvas).to_be_visible(timeout=15000)
     canvas.evaluate("element => { window.originalStage = element }")
-    field = page.get_by_role("textbox", name="向 Hiyori 提问")
+    field = page.get_by_role("textbox", name="向小刻提问")
     transcript = page.locator(".companion-transcript")
     transcript.get_by_text(re.compile("本地讲义")).first.wait_for()
     stage_before = stage.bounding_box()
@@ -186,7 +186,7 @@ def test_active_pane_prompts_context_and_queued_actions(page, server):
             actions = [{"type": "highlight_proof_step", "ref": context["concept_id"] + ":1"}]
         elif context["page"] == "explore":
             actions = [{"type": "set_scene_param", "name": "a", "value": 2}]
-        route.fulfill(json={"display_markdown": "检验当前步骤", "spoken_text": "检验当前步骤", "actions": actions})
+        route.fulfill(json={"display_markdown": "检验当前步骤", "actions": actions})
     page.route("**/api/v1/ai/companion", model)
     page.goto(server.url + "/#desk/textbook")
     expect(page.locator(".companion-intro")).to_contain_text("可以问我当前")

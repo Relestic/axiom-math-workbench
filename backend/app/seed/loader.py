@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import hashlib
 import hmac
 from datetime import timedelta
@@ -46,7 +47,7 @@ from .graph import GRAPH_EDGES, GRAPH_NODES
 from .visual import VISUAL_TEMPLATES
 
 SEED_VERSION = "2026-11-05.1"
-DEFAULT_STUDENT_PASSWORD = "axiom-demo-2026"
+DEFAULT_STUDENT_PASSWORD = secrets.token_urlsafe(36)
 
 
 def _invite_hash(secret: str, code: str) -> str:
@@ -594,7 +595,8 @@ def seed_demo_activity(session: Session, user: User) -> None:
 
 def seed_all(session: Session, config: Config, *, with_demo: bool = False) -> dict[str, Any]:
     admin = _admin(session, config)
-    invite = _invite(session, config, admin)
+    if not config.local_mode:
+        _invite(session, config, admin)
     content = seed_content(session, config)
     demo = None
     if with_demo:
@@ -605,7 +607,7 @@ def seed_all(session: Session, config: Config, *, with_demo: bool = False) -> di
         "seed_version": SEED_VERSION,
         "content": content,
         "admin": admin.email,
-        "demo_invite": config.demo_invite_code,
+        "demo_invite": None if config.local_mode else config.demo_invite_code,
         "demo_user": demo.email if demo else None,
-        "demo_password": DEFAULT_STUDENT_PASSWORD if demo else None,
+        "demo_password": None if config.local_mode or not demo else DEFAULT_STUDENT_PASSWORD,
     }

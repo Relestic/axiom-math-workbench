@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models import User
+from ..modules import local_accounts
 
 
 def _loopback_origin(origin: str) -> bool:
@@ -48,6 +49,11 @@ def require_local() -> None:
 
 
 def local_learner(session):
+    """The active local account, or the built-in guest space (demo@axiom.local)."""
+
+    account = local_accounts.from_request(session)
+    if account is not None:
+        return account
     learner = session.scalar(select(User).where(User.email == "demo@axiom.local", User.is_active.is_(True)))
     if learner is None:
         raise ApiError("service_unavailable", "本机学习者尚未初始化，请通过启动工作台打开")

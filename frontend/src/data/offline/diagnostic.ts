@@ -1,6 +1,7 @@
+import { personal } from "../personal";
 import type { DiagnosticQuestion } from "../../domain/types";
 
-export const offlineDiagnosticQuestions: DiagnosticQuestion[] = [
+export const offlineDiagnosticQuestions: DiagnosticQuestion[] = personal ? [] : [
   {
     id: "uniform-delta",
     text: "证明一致连续时，δ 可以依赖于什么？",

@@ -7,7 +7,6 @@
 .companion-status { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--border); border-radius:12px; padding:3px 7px; font-size:11px; color:var(--muted); background:var(--surface); }
 .companion-status::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--green); }
 .companion-status[data-state="busy"]::before { background:var(--amber); }
-.companion-status[data-state="speaking"]::before { background:var(--primary); }
 .companion-topic { display:flex; align-items:baseline; gap:8px; padding:7px 13px; font-size:13px; }
 .companion-topic span { font-size:11px; color:var(--muted); }
 .companion-transcript { padding:10px 13px; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
@@ -27,7 +26,6 @@
 .companion-send { display:flex; align-items:center; justify-content:space-between; margin-top:5px; }
 .companion-send .companion-symbol-toggle { font-family:KaTeX_Main,serif; }
 .companion-send .btn { padding:5px 9px; font-size:12px; }
-.read-reply { margin-top:3px; border:0; padding:2px 0; background:transparent; color:var(--primary); font-size:11px; }
 @media(max-height:700px), (max-width:1023px) {
   .companion-stage-region .companion-stage { height:clamp(64px,18dvh,145px); }
 }
