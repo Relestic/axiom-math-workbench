@@ -275,7 +275,7 @@ test("long imported passages and escaped text fit the request budget without tru
 test("the response reader distinguishes malformed explanations from connectivity failures", async () => {
   const originalFetch = globalThis.fetch;
   try {
-    globalThis.fetch = async () => Response.json({display_markdown:"", spoken_text:""});
+    globalThis.fetch = async () => Response.json({display_markdown:""});
     const ask = () => requestReply("定义",{},[],new AbortController().signal);
     await assert.rejects(ask, error => companionErrorMessage(error).includes("格式校验失败"));
     globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
@@ -283,7 +283,7 @@ test("the response reader distinguishes malformed explanations from connectivity
     globalThis.fetch = async () => Response.json({error:{code:"companion_format",message:"上游格式"}}, {status:502});
     await assert.rejects(ask, error => companionErrorMessage(error).includes("格式校验失败"));
     globalThis.fetch = async () => Response.json({
-      display_markdown:"讲解", spoken_text:"讲解", actions:[{type:"set_curve",expression:"x",scene:{}},
+      display_markdown:"讲解", actions:[{type:"set_curve",expression:"x",scene:{}},
         {type:"set_surface_view",elevation:35}, {type:"set_curve",expression:"x"}],
     });
     assert.deepEqual((await ask()).actions, [{type:"set_surface_view",elevation:35},{type:"set_curve",expression:"x"}]);
@@ -297,7 +297,7 @@ test("reply preserves original drop indices and keeps diagnostics out of speech"
   const serverDrop = {index:1, type:"invalid", reason:"不支持的操作类型"};
   try {
     globalThis.fetch = async () => Response.json({
-      display_markdown:"观察常函数", spoken_text:"观察常函数", dropped:[serverDrop],
+      display_markdown:"观察常函数", dropped:[serverDrop],
       actions:[
         {type:"set_curve", expression:"2", id:"001", domainMin:null, leftOpen:"false"},
         {type:"set_range", xMax:null},
@@ -317,7 +317,7 @@ test("reply preserves original drop indices and keeps diagnostics out of speech"
     const notice = formatActionNotice(reply.dropped, {count:2, reason:"曲线数量超限"});
     assert.match(notice, /^有 5 项黑板操作未执行：/);
     assert.ok(notice.includes(serverDrop.reason) && notice.includes("曲线数量超限"));
-    assert.equal(reply.spoken_text, "观察常函数");
+    assert.equal(reply.display_markdown, "观察常函数");
   } finally { globalThis.fetch = originalFetch; }
 });
 

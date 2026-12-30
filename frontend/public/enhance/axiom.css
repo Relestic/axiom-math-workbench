@@ -1,0 +1,392 @@
+/* Axiom enhancement layer
+   - local account gate (reuses the app's .auth-page tokens and classes)
+   - profile-modal account section
+   - formula input assistant (Σ launcher + palette + preview)
+   Everything is expressed with the app's own CSS variables so light/dark
+   themes follow automatically. */
+
+/* ---------- local account gate ---------- */
+.ax-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  overflow: auto;
+  background: var(--inverse);
+}
+.ax-gate[hidden] {
+  display: none !important;
+}
+.ax-gate [hidden] {
+  display: none !important;
+}
+.ax-gate-brand .ax-gate-mark {
+  width: 46px;
+  height: 46px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #6c63ff, #4c3fe0);
+  color: #fff;
+  font: 600 25px/1 Georgia, "Times New Roman", serif;
+  box-shadow: 0 12px 30px rgba(76, 63, 224, 0.35);
+  margin-bottom: 18px;
+}
+.ax-gate-brand .ax-gate-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 26px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--inverse-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--inverse-text);
+  font-size: 12px;
+  align-self: flex-start;
+}
+.ax-gate-card {
+  width: min(440px, 100%);
+}
+.ax-gate .auth-submit {
+  margin-top: 4px;
+}
+.ax-gate .auth-error {
+  margin: 2px 0 12px;
+}
+.ax-gate .auth-offline {
+  margin-top: 12px;
+}
+.ax-gate .auth-hint {
+  margin-top: 14px;
+}
+
+/* ---------- profile-modal blocks ---------- */
+.ax-profile-block {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ax-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ax-block-head strong {
+  font-size: 13px;
+  color: var(--text);
+}
+.ax-pill {
+  font-size: 10px;
+  line-height: 1.5;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--primary);
+  border: 1px solid var(--accent-border);
+  white-space: nowrap;
+}
+.ax-pill.is-guest {
+  background: var(--surface-muted);
+  color: var(--muted);
+  border-color: var(--border);
+}
+.ax-account-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+.ax-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.ax-btn-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ax-btn-row .btn {
+  flex: 1 1 auto;
+  min-width: 128px;
+}
+.ax-password-box {
+  margin: 0;
+  font-size: 12px;
+}
+.ax-password-box summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.ax-pass-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ax-pass-form .text-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+}
+.ax-inline-ok {
+  font-size: 11px;
+  color: var(--green);
+}
+
+/* ---------- formula assistant launcher ---------- */
+.ax-f-launcher {
+  position: fixed;
+  z-index: 360;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--primary);
+  font: 600 18px/1 Georgia, "Times New Roman", serif;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(17, 23, 37, 0.16);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  padding: 0;
+}
+.ax-f-launcher:hover,
+.ax-f-launcher.is-open {
+  background: var(--primary-solid);
+  border-color: var(--primary-solid);
+  color: var(--on-solid);
+}
+.ax-f-launcher:active {
+  transform: scale(0.94);
+}
+.ax-f-launcher[hidden] {
+  display: none;
+}
+
+/* ---------- formula assistant panel ---------- */
+.ax-f-panel {
+  position: fixed;
+  z-index: 370;
+  width: min(468px, calc(100vw - 16px));
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 26px 70px rgba(17, 23, 37, 0.26);
+  padding: 12px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.ax-f-panel[hidden] {
+  display: none !important;
+}
+.ax-f-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.ax-f-head:active {
+  cursor: grabbing;
+}
+.ax-f-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  flex: none;
+}
+.ax-f-title b {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--primary);
+  font: 600 15px/1 Georgia, "Times New Roman", serif;
+}
+.ax-f-modes {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  flex: none;
+}
+.ax-f-modes button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ax-f-modes button.is-active {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(17, 23, 37, 0.12);
+}
+.ax-f-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ax-f-close:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.ax-f-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ax-f-tab {
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ax-f-tab:hover {
+  border-color: var(--accent-border);
+  color: var(--primary);
+}
+.ax-f-tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--primary);
+  font-weight: 600;
+}
+.ax-f-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: flex-start;
+  min-height: 70px;
+  max-height: 172px;
+  overflow: auto;
+  padding: 2px 1px;
+}
+.ax-f-key {
+  min-width: 36px;
+  height: 32px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: 15px/1 KaTeX_Main, "Times New Roman", Georgia, serif;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+.ax-f-key:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--primary);
+}
+.ax-f-key:active {
+  transform: scale(0.95);
+}
+.ax-f-key.is-text {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+}
+.ax-f-key .katex {
+  font-size: 1.02em;
+}
+.ax-f-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: var(--surface-muted);
+  border: 1px dashed var(--border-strong);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.ax-f-preview > small {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ax-f-preview-body {
+  min-width: 0;
+  font-size: 15px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.ax-f-preview-body .ax-f-placeholder {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.5;
+}
+.ax-f-preview-body .katex-display {
+  margin: 0;
+}
+.ax-f-foot {
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.4;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ax-f-foot .ax-f-error {
+  color: var(--rose);
+}
+
+@media (max-width: 720px) {
+  .ax-f-panel {
+    left: 8px !important;
+    right: 8px !important;
+    top: auto !important;
+    bottom: 8px !important;
+    width: auto;
+    max-height: 58vh;
+  }
+  .ax-f-head {
+    cursor: default;
+  }
+  .ax-f-title {
+    font-size: 12px;
+  }
+}

@@ -1,6 +1,7 @@
+import { personal } from "../personal";
 import type { ClassicSet } from "../../domain/types";
 
-export const offlineClassics: ClassicSet[] = [
+export const offlineClassics: ClassicSet[] = personal ? [] : [
   {
     id: "uniform",
     label: "连续与一致连续",

@@ -122,7 +122,7 @@ export default function SurfaceWorkspace() {
           </span>
           <h1>看见曲面，也看见关系。</h1>
           <p>
-            拖动旋转、滚轮缩放，或在右侧向 Hiyori 描述想观察的曲面、范围和视角。
+            拖动旋转、滚轮缩放，或在右侧向 小刻 描述想观察的曲面、范围和视角。
           </p>
         </div>
         <div className="button-row">

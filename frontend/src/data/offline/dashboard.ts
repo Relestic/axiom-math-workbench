@@ -1,3 +1,4 @@
+import { personal } from "../personal";
 import type { DashboardData } from "../../domain/types";
 import { offlineCurriculum, offlineExerciseCatalog } from "./curriculum";
 import { offlineNodes, offlineEdges } from "./graph";
@@ -19,7 +20,7 @@ export const offlineDashboard: DashboardData = {
     today: { attempts: 0, distinctConcepts: 0, goal: 8, goalPercent: 0 },
     practice: { attemptsTotal: 0, understoodRate: 0, averageScore: null },
     mastery: {
-      overall: 46,
+      overall: personal ? 0 : 46,
       conceptsTracked: 0,
       conceptTotal: offlineCurriculum.length,
     },
@@ -27,13 +28,13 @@ export const offlineDashboard: DashboardData = {
     review: { count: 0 },
     current: {
       page: "dashboard",
-      conceptId: "uniform",
-      conceptName: "一致连续",
+      conceptId: personal ? "" : "uniform",
+      conceptName: personal ? "" : "一致连续",
     },
   },
   catalogStats: {
     concepts: offlineCurriculum.length,
-    chapters: 12,
+    chapters: personal ? 0 : 12,
     exercises,
   },
   graphStats: {

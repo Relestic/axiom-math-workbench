@@ -1,3 +1,4 @@
+import { personal } from "../../../data/personal";
 import {
   initialScene,
   parseAIResult,
@@ -10,13 +11,14 @@ import { applySceneActions, normalizeGraphExpression, sceneRange } from "./compa
 export type { Scene };
 export { initialScene, parseAIResult, validateScene };
 
-export const FUNCTION_MODES = [
+const allModes = [
   ["graph", "函数图像"],
   ["continuity", "连续性"],
   ["derivative", "导数与切线"],
   ["integral", "定积分"],
   ["taylor", "Taylor 近似"],
 ] as const;
+export const FUNCTION_MODES = personal ? allModes.slice(0, 1) : allModes;
 
 export function formatNumber(value: number | null): string {
   return value !== null && Number.isFinite(value)

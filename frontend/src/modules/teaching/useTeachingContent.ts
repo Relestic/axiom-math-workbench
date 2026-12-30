@@ -1,3 +1,4 @@
+import { welcome } from "../../data/personal";
 import { useCallback, useMemo, useState } from "react";
 import { builtinVisuals } from "../../data/offline/cardVisuals";
 import {
@@ -12,7 +13,10 @@ import type { AppData, CurriculumUnit, DataSource, Exercise } from "../../domain
 const offlineContent = { units: offlineCurriculum, classics: offlineClassics };
 
 export function useTeachingContent(source: DataSource, localUnits: CurriculumUnit[]) {
-  const units = useMemo(() => [...offlineContent.units, ...localUnits], [localUnits]);
+  const units = useMemo(() => {
+    if (welcome && !localUnits.length) return [welcome];
+    return [...offlineContent.units, ...localUnits];
+  }, [localUnits]);
   const [serverContent, setServerContent] = useState<
     Pick<AppData, "units" | "classics">
   >({

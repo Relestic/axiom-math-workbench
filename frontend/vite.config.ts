@@ -54,7 +54,7 @@ export default defineConfig(({ mode }) => {
       },
     ],
     server: {
-      fs: { allow: [process.cwd(), resolve("../backend/app/modules/spoken_math.json")] },
+      fs: { allow: [process.cwd()] },
       host: "127.0.0.1",
       proxy: pdfProxy,
       port: 5174,

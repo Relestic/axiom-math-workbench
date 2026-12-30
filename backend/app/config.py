@@ -54,7 +54,7 @@ class Config:
     env: str = "development"
     testing: bool = False
     local_mode: bool = False
-    secret_key: str = "axiom-development-secret-change-me"
+    secret_key: str = field(default_factory=lambda: secrets.token_urlsafe(36))
     jwt_algorithm: str = "HS256"
     access_ttl_seconds: int = 30 * 60
     refresh_ttl_seconds: int = 14 * 24 * 60 * 60
@@ -73,8 +73,8 @@ class Config:
         ]
     )
     admin_email: str = "admin@axiom.local"
-    admin_password: str = "axiom-admin-2026"
-    demo_invite_code: str = "AXIOM-DEMO-2026"
+    admin_password: str = field(default_factory=lambda: secrets.token_urlsafe(36))
+    demo_invite_code: str = field(default_factory=lambda: secrets.token_urlsafe(36))
     worker_enabled: bool = True
     worker_sync: bool = False
     worker_interval_seconds: float = 0.5
@@ -200,7 +200,7 @@ def load_config(overrides: dict[str, Any] | None = None) -> Config:
         if _env("AXIOM_ENV", "development").lower() in {"production", "prod"}:
             secret = ""
         else:
-            secret = "axiom-development-secret-change-me"
+            secret = secrets.token_urlsafe(48)
 
     ai_provider = _env("AXIOM_AI_PROVIDER", "none").lower().strip()
     ai_base_url = _env("AI_BASE_URL", "").strip()
@@ -230,8 +230,8 @@ def load_config(overrides: dict[str, Any] | None = None) -> Config:
             "http://127.0.0.1:3080,http://localhost:3080",
         ),
         admin_email=_env("AXIOM_ADMIN_EMAIL", "admin@axiom.local").lower(),
-        admin_password=_env("AXIOM_ADMIN_PASSWORD", "axiom-admin-2026"),
-        demo_invite_code=_env("AXIOM_DEMO_INVITE_CODE", "AXIOM-DEMO-2026"),
+        admin_password=(_env("AXIOM_ADMIN_PASSWORD", "") or secrets.token_urlsafe(36)),
+        demo_invite_code=(_env("AXIOM_DEMO_INVITE_CODE", "") or secrets.token_urlsafe(36)),
         worker_enabled=_flag("AXIOM_WORKER_ENABLED", True),
         worker_sync=_flag("AXIOM_WORKER_SYNC", False),
         worker_interval_seconds=float(_env("AXIOM_WORKER_INTERVAL", "0.5") or 0.5),

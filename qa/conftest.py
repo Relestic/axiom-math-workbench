@@ -180,7 +180,7 @@ def page(browser, server):
             route.abort("blockedbyclient")
     context.route("**/*", offline)
     context.add_init_script(
-        "if (location.protocol === 'http:') localStorage.setItem('axiom-companion-muted', 'true')"
+        "if (location.protocol === 'http:') localStorage.setItem('axiom-account-skip', '1')"
     )
     tab = context.new_page()
     errors = []

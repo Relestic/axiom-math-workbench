@@ -18,12 +18,7 @@ Windows 下双击项目根目录的 **启动完整演示.cmd**。它会：
 2. 等待 `http://127.0.0.1:8000/api/health` 就绪；
 3. 启动前端并打开 <http://127.0.0.1:5174/>。
 
-登录演示账号：
-
-| 角色 | 邮箱 | 密码 |
-| --- | --- | --- |
-| 学生 | `demo@axiom.local` | `axiom-demo-2026` |
-| 管理员 | `admin@axiom.local` | `axiom-admin-2026` |
+Windows 本机版可进入访客空间或注册本机账号。服务器账号的初始化方式见 [后端说明](../backend/README.md)。
 
 ### 分别启动
 
@@ -55,7 +50,7 @@ VITE_API_BASE=http://127.0.0.1:8000
 
 ## 文件分享：完整免安装版
 
-`releases/Axiom-Windows-Full-*.zip` 包含当前前端、业务后端和独立 Python 环境。接收者在 Windows x64 上完整解压后，双击 `启动 Axiom.cmd` 即可使用，不需要安装 Node.js、Python 或依赖。默认地址为 `http://127.0.0.1:5186/`，使用上面的演示学生账号登录。
+`releases/Axiom-Windows-Full-*.zip` 包含当前前端、业务后端和独立 Python 环境。接收者在 Windows x64 上完整解压后，双击 `启动 Axiom.cmd` 即可使用，不需要安装 Node.js、Python 或依赖。默认地址为 `http://127.0.0.1:5186/`，可选择默认空间或注册本机账号。
 
 首次启动生成全新的演示数据库，保存到包内 `data/`；不会复制开发者的数据库、学习记录或模型密钥。AI 由接收者在包内 `backend/.env` 配置。操作说明见 [完整免安装版说明](docs/portable-full-readme.txt)。维护者运行 `npm run package:windows` 可重新打包；首次打包需联网获取运行环境和依赖，使用者启动无需下载。
 
@@ -98,7 +93,7 @@ npm run format    # 格式化源码
 
 | 页面 | 已实现交互 |
 | --- | --- |
-| 登录 | 演示学生/管理员登录、邀请码注册、错误提示、离线降级 |
+| 登录 | 服务器账号登录、邀请码注册、错误提示、离线降级 |
 | 学习工作台 | 卡片与紧凑视图、继续上次页面、服务端作答数、掌握度、复习与缺口 |
 | 教材定义与条件 | 8 单元切换、服务端定义/条件/符号、收藏到后端、证明入口、保存笔记 |
 | 自由函数工作区 | 自定义表达式、参数识别、比较曲线、定义域与显示范围、ε–δ 采样、割线与切线、Taylor 系数、中点 Riemann 和 |
@@ -178,3 +173,16 @@ docs/                        验证记录、截图与架构指南
 - [积分性质与应用，第 12 章](https://www.math.ucdavis.edu/~hunter/intro_analysis_pdf/ch12.pdf)
 
 验证细节见 [验收记录](docs/verification.md)。
+
+## 从源码构建带小刻的 Windows 版
+
+在 frontend 目录执行以下命令。使用 Node.js 22.12+ 和 npm。
+
+    npm ci
+    node scripts/build-portable.mjs
+
+构建后在仓库根目录用已安装 backend/requirements.txt 的 Python 3.12 执行以下命令。
+
+    python backend/portable_server.py
+
+本机账号和公式助手由便携版构建脚本加载。对应脚本在 public/enhance，动作接口在 axiom-portrait.js，角色源文件和作者说明在 public/companion/kay。无需额外安装桌宠软件。

@@ -22,7 +22,7 @@ def configure(page, server, replies):
     # upstream history and must not accidentally choose an older fixture.
     rules = [{
         "question": question,
-        "reply": {"display_markdown": answer, "spoken_text": answer, "actions": actions},
+        "reply": {"display_markdown": answer, "actions": actions},
     } for question, answer, actions in replies]
     server.use_mock_deepseek(rules)
     key = page.request.put(server.url + "/api/v1/ai/key",
@@ -31,7 +31,7 @@ def configure(page, server, replies):
 
 
 def send(page, question):
-    page.get_by_role("textbox", name="向 Hiyori 提问").fill(question)
+    page.get_by_role("textbox", name="向小刻提问").fill(question)
     page.locator(".companion-compose").get_by_role("button", name="发送", exact=True).click()
 
 
@@ -64,7 +64,7 @@ def test_offline_lecture_classics_and_manual_editors(page, server):
     expect(transcript.locator("article.assistant").last).to_contain_text("一致连续")
     send(page, "请解释一致连续的经典反例")
     reply = transcript.locator("article.assistant").last
-    expect(reply).to_contain_text("Hiyori · 本地讲义")
+    expect(reply).to_contain_text("小刻 · 本地讲义")
     expect(reply).to_contain_text("1/x")
     assert remote_questions == []
 
