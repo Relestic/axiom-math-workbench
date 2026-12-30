@@ -1,6 +1,6 @@
 import {
   ArrowRight,
-  Bookmark,
+
   Check,
   CheckCircle2,
   ExternalLink,
@@ -11,6 +11,7 @@ import {
   Lock,
   Sparkles,
 } from "lucide-react";
+import { BookmarkButton } from "../../modules/records/BookmarkButton";
 import { useState } from "react";
 import { useAppData } from "../../app/DataProvider";
 import { useWorkspaceEndpoint } from "../../app/useWorkspaceEndpoint";
@@ -27,18 +28,10 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
   useWorkspaceEndpoint("textbook", JSON.stringify([unit.id, lecture]), {
     query: () => ({ lecture }),
   });
-  const bookmarked = app.data.bookmarks;
+
   const units = app.data.units;
   const [large, setLarge] = useState(false);
-  const toggle = async () => {
-    const active = bookmarked.includes(unit.id);
-    try {
-      await app.toggleBookmark(unit.id);
-      notify(active ? "已取消收藏" : "已收藏这个知识点");
-    } catch {
-      notify("收藏同步失败，请检查后端连接");
-    }
-  };
+  const bookmark = <BookmarkButton key={unit.id} id={unit.id} notify={notify} />;
   if (unit.textbookSource) {
     const source = unit.textbookSource;
     const book = app.localBooks.find((item) => item.id === source.textbookId);
@@ -113,7 +106,7 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
       </section>}
 
       <footer className="button-row local-card-actions">
-        <button className="btn" onClick={toggle}><Bookmark size={14} />{bookmarked.includes(unit.id) ? "已收藏" : "收藏"}</button>
+        {bookmark}
         <button className="btn" onClick={() => onSaveNote(`${unit.title}：${unit.definition}`, unit.id)}>记入笔记</button>
         {unit.proof.length > 0 && <button className="btn primary local-proof-cta" onClick={() => onNavigate("proof")}>逐步读证明 <ArrowRight size={14} /></button>}
       </footer>
@@ -199,16 +192,7 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
               <span className="badge purple">定义</span>
               <h3>{unit.title}</h3>
               <div className="title-actions">
-                <button
-                  className={
-                    "btn small " +
-                    (bookmarked.includes(unit.id) ? "selected" : "")
-                  }
-                  onClick={toggle}
-                >
-                  <Bookmark size={13} />
-                  {bookmarked.includes(unit.id) ? "已收藏" : "收藏"}
-                </button>
+                {bookmark}
                 <button
                   className="btn small"
                   onClick={() => onNavigate("explore")}
@@ -353,7 +337,7 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
             notify("定义已保存到我的笔记");
           }}
         >
-          <Bookmark size={14} />
+          <FileText size={14} />
           记入笔记
         </button>
         <button className="btn primary" onClick={() => onNavigate("explore")}>

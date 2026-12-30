@@ -96,8 +96,11 @@ export function useFunctionWorkspace(props: FunctionWorkspaceProps) {
         function_scene: {
           mode: scene.mode,
           active_expression: math.curve.expression,
-          curves: scene.curves.map(({ id, label, expression, domainMin, domainMax }) =>
-            ({ id, label, expression, domainMin, domainMax })),
+          activeId: scene.activeId,
+          showLegend: scene.showLegend ?? true,
+          legendPosition: scene.legendPosition ?? "bottom",
+          curves: scene.curves.map(c => ({ ...c, legendName: c.legendName || "",
+            showInLegend: c.showInLegend ?? true, dash: c.dash ?? "solid", color: c.color ?? "auto" })),
           parameters: scene.parameters,
           range: sceneRange(scene),
           controls: dirty ? {} : functionParameterHints(scene),

@@ -2,12 +2,20 @@ import { z } from "zod";
 import { parseFormula } from "./functionEngine.js";
 import { hasMinimumSpan } from "./interval.js";
 const number = z.number().finite().min(-10000).max(10000);
+export const legendPosition = z.enum(["bottom", "top", "top-left", "top-right", "bottom-left", "bottom-right"]);
+export const lineDash = z.enum(["solid", "dash", "dot", "dashdot"]);
+export const lineColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const legendName = z.string().trim().max(60).regex(/^[^<>\x00-\x1f]*$/);
 const curve = z
   .object({
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,24}$/),
     expression: z.string().min(1).max(300),
     label: z.string().max(60),
     visible: z.boolean(),
+    legendName: legendName.nullish(),
+    color: lineColor.nullish(),
+    dash: lineDash.nullish(),
+    showInLegend: z.boolean().nullish(),
     domainMin: number.nullable().default(null),
     domainMax: number.nullable().default(null),
     leftOpen: z.boolean().default(false),
@@ -26,6 +34,8 @@ export const sceneSchema = z
   .object({
     curves: z.array(curve).min(1).max(4),
     activeId: z.string(),
+    legendPosition: legendPosition.nullish(),
+    showLegend: z.boolean().nullish(),
     parameters: z.array(parameter).max(8),
     mode: z.enum(["graph", "continuity", "derivative", "integral", "taylor"]),
     xMin: number,

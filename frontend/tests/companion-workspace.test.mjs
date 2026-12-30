@@ -5,6 +5,7 @@ import test from "node:test";
 const compiled = await build({
   stdin: {
     contents: [
+      'export * from "./src/modules/companion/localGraph";',
       'export * from "./src/modules/companion/workspace";',
       'export * from "./src/modules/companion/context";',
       'export * from "./src/modules/companion/reply";',
@@ -23,7 +24,7 @@ const compiled = await build({
   define: { "import.meta.env.VITE_API_BASE": '""' },
 });
 const {
-  queryWorkspace, queryDeskWorkspace, registerWorkspaceEndpoint, initialScene, applyFunctionScene, localReply,
+  queryWorkspace, queryDeskWorkspace, registerWorkspaceEndpoint, initialScene, applyFunctionScene, applyFunctionActions, localGraphReply, localReply,
   actionSchema, fitCompanionContext, requestReply, companionErrorMessage, formatActionNotice,
   functionParameterCandidate, sceneParameterBatch, defaultSurfaceScene, surfaceParameterCandidate,
 } = await import(
@@ -191,7 +192,7 @@ test("a desk reply reveals each target and groups its actions into a single undo
 
 test("desk context is scoped to the selected board, study step and proof references", () => {
   const step = {ref:"lesson:0", title:"第一步", text:"当前步骤"};
-  const curve = {id:"f", expression:"a*x", domainMin:null, domainMax:2, label:"f", visible:true};
+  const curve = {id:"f", expression:"a*x", domainMin:null, domainMax:2, label:"f", visible:true, legendName:"参考线", dash:"dash"};
   const cleanups = [
     registerWorkspaceEndpoint("textbook", {query: () => ({lecture:{
       conditions:["连续"], proof_steps:[step, {ref:"lesson:1", text:"其他步骤".repeat(1000)}],
@@ -218,7 +219,8 @@ test("desk context is scoped to the selected board, study step and proof referen
     assert.deepEqual(workspace.proof.refs, ["lesson:0","lesson:1"]);
     assert.equal(workspace.proof.steps, undefined);
     assert.equal(workspace.function_scene.active_expression,"a*x");
-    assert.equal(workspace.function_scene.curves[0].visible,undefined);
+    assert.equal(workspace.function_scene.curves[0].visible,true);
+    assert.equal(workspace.function_scene.curves[0].legendName,"参考线");
     assert.equal(workspace.available_scene_controls,undefined);
     assert.equal(workspace.surface_scene,undefined);
     const other = queryDeskWorkspace("proof","surface",false).context;
@@ -421,4 +423,30 @@ test("3D suggestions use numeric view and display controls without clamping", ()
     ["wireframe", 0], ["azimuth", Infinity], ["constructor", 2],
   ]) assert.equal(surfaceParameterCandidate(scene, name, value), null);
   assert.equal(scene.view.zoom, 1);
+});
+
+test("a graph request validates and commits its formula, legend and bounds together", () => {
+  const reply = localGraphReply("添加曲线sin(x)，改为红色虚线，命名为“正弦”，图例放在右上角，x范围-3到3",initialScene);
+  const commits = [];
+  assert.equal(applyFunctionActions(initialScene,reply.actions,s=>commits.push(s)),true);
+  assert.equal(commits.length,1);
+  const scene = commits[0];
+  assert.equal(scene.curves[1].expression,"sin(x)");
+  assert.equal(scene.curves[1].legendName,"正弦");
+  assert.equal(scene.curves[1].dash,"dash");
+  assert.equal(scene.curves[1].color,"#dc2626");
+  assert.equal(scene.legendPosition,"top-right");
+  assert.equal(scene.xMin,-3);
+  const next = localGraphReply("隐藏第二条曲线的图例，第一条曲线改成x^2",scene);
+  applyFunctionActions(scene,next.actions,s=>commits.push(s));
+  assert.equal(commits[1].curves[1].visible,true);
+  assert.equal(commits[1].curves[1].showInLegend,false);
+  assert.equal(commits[1].curves[0].expression,"x^2");
+  assert.equal(localGraphReply("隐藏图例，为什么",scene),undefined);
+  assert.equal(localGraphReply("删除第四条曲线",scene),undefined);
+  const failed = applyFunctionActions(scene,[...next.actions,{type:"set_curve_style",id:"missing",dash:"dot"}],s=>commits.push(s));
+  assert.ok(failed.reason);
+  assert.equal(commits.length,2);
+  for (const patch of [{},{color:"red"},{legendName:"<b>"},{dash:"other"},{expression:"x"}])
+    assert.equal(actionSchema.safeParse({type:"set_curve_style",...patch}).success,false);
 });

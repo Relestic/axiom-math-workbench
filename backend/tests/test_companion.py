@@ -97,3 +97,21 @@ def test_companion_normalizes_typed_fields_and_reports_empty_patches_in_original
     assert [item["index"] for item in reply["dropped"]] == [1, 3, 4]
     assert all("边界" in item["reason"] for item in reply["dropped"][:2])
     assert "spoken_text" not in reply
+
+
+def test_companion_curve_and_legend():
+    actions = [
+        {"type":"add_curve", "id":"g", "expression":"sin(x)"},
+        {"type":"set_curve_style", "id":"g", "color":"#dc2626", "dash":"dash",
+         "legendName":"正弦", "showInLegend":True, "visible":False},
+        {"type":"set_legend", "legendPosition":"top-right", "showLegend":True},
+        {"type":"set_range", "xMin":-3, "xMax":3},
+    ]
+    reply = parse_answer(json.dumps({"display_markdown":"完成", "actions":actions}))
+    assert reply["actions"] == actions
+    invalid = [{"type":"set_curve_style", **value} for value in
+               [{"color":"red"}, {"id":"f"}, {"dash":"wavy"}, {"legendName":"<b>"}]]
+    invalid.append({"type":"set_legend", "legendPosition":"outside"})
+    reply = parse_answer(json.dumps({"display_markdown":"检查", "actions":invalid}))
+    assert not reply["actions"]
+    assert len(reply["dropped"]) == len(invalid)

@@ -537,3 +537,17 @@
     min-width: 115px;
   }
 }
+
+.fw-legend-editor {margin:4px 0 8px}
+.fw-legend-editor .btn {font-size:12px;padding:6px 10px}
+.fw-legend-panel {margin-top:8px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised);font-size:12px}
+.fw-legend-row,.fw-legend-bar {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.fw-legend-row {margin:10px 0;padding:10px 0;border-block:1px solid var(--border)}
+.fw-legend-row + .fw-legend-row {border-top:0;padding-top:0}
+.fw-legend-bar label {display:inline-flex;align-items:center;gap:4px}
+.fw-legend-bar input {accent-color:var(--primary)}
+.fw-legend-panel select,.fw-legend-name input,.fw-legend-panel input[type=color] {border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;padding:5px 7px;min-width:0}
+.fw-legend-panel input[type=color] {width:32px;height:29px;padding:2px;cursor:pointer}
+.fw-legend-name {display:grid;gap:5px;flex:1 1 150px;min-width:0}
+.fw-legend-name span {overflow-wrap:anywhere}
+.fw-legend-panel small {display:block;margin-top:8px;color:var(--muted);font-size:11px}

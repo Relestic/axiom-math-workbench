@@ -1,3 +1,4 @@
+import { localGraphReply } from "./localGraph";
 import { personal } from "../../data/personal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
@@ -48,6 +49,14 @@ export function CompanionPanel({page, desk}: {
   const request = useRef<AbortController | null>(null);
   const sequence = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const editLegend = () => {
+      setInput(current => current || "把第一条曲线改成红色虚线，图例放在右上角");
+      requestAnimationFrame(() => field.current?.focus());
+    };
+    window.addEventListener("axiom:edit-legend", editLegend);
+    return () => window.removeEventListener("axiom:edit-legend", editLegend);
+  }, []);
   const transcript = useRef<HTMLDivElement>(null);
   const scope = (desk ? "desk" : page) + "/" + selectedConceptId;
   const previousScope = useRef(scope);
@@ -121,12 +130,12 @@ export function CompanionPanel({page, desk}: {
     try {
       const details = workspace.context;
       const proof = object(details.proof), exercise = object(details.exercise);
-      const graphQuestion = /图像|图形|图解|曲线|曲面|参数|黑板|切线/.test(question)
+      const graphQuestion = /图例|图像|图形|图解|曲线|曲面|参数|黑板|切线/.test(question)
         || (["explore","surface","diagram"].includes(page) && !/定义|条件|证明/.test(question));
       const expression = graphQuestion ? string(object(details.function_scene).active_expression)
         ?? string(object(details.surface_scene).expression) : undefined;
       const reply = local
-        ? localReply(question, unit, data.classics.find(c => c.id === unit.id), {
+        ? localGraphReply(question, details.function_scene) ?? localReply(question, unit, data.classics.find(c => c.id === unit.id), {
           step: graphQuestion ? undefined : string(object(proof.current_step).text), hint:string(exercise.hint),
           answer:string(exercise.draft_answer), expression,
           diagram:graphQuestion ? string(object(details.diagram_scene).caption) : undefined,

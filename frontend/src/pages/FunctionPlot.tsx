@@ -63,12 +63,16 @@ export function analyze(scene: Scene) {
 }
 export default function FunctionPlot({
   scene,
+  onToggle,
   onPoint,
 }: {
   scene: Scene;
+  onToggle: (id: string) => void;
   onPoint: (x: number) => void;
 }) {
   const element = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef(onToggle);
+  toggleRef.current = onToggle;
   const onPointRef = useRef(onPoint);
   onPointRef.current = onPoint;
   const [error, setError] = useState("");
@@ -84,7 +88,6 @@ export default function FunctionPlot({
     const traces: Data[] = [];
     const shapes: Partial<Plotly.Shape>[] = [];
     scene.curves
-      .filter((c) => c.visible)
       .forEach((c) => {
         const samples = sampleCurve(
           curveEvaluator(c, a.params),
@@ -96,11 +99,14 @@ export default function FunctionPlot({
           type: "scatter",
           mode: "lines",
           ...samples,
-          name: `${c.label} = ${c.expression}`,
+          visible: c.visible ? true : "legendonly",
+          showlegend: c.showInLegend ?? true,
+          name: c.legendName || `${c.label} = ${c.expression}`,
           connectgaps: false,
           line: {
             width: c.id === scene.activeId ? 3 : 2,
-            color: palette[scene.curves.indexOf(c)],
+            color: c.color ?? palette[scene.curves.indexOf(c)],
+            dash: c.dash ?? "solid",
           },
           hovertemplate:
             "x=%{x:.4f}<br>y=%{y:.4f}<extra>%{fullData.name}</extra>",
@@ -220,6 +226,10 @@ export default function FunctionPlot({
         line: { color: teal, dash: "dash", width: 2 },
       });
     }
+    const position = scene.legendPosition ?? "bottom";
+    const inside = position.includes("-");
+    const right = position.endsWith("right");
+    const upper = position.startsWith("top");
     const layout: Partial<Layout> = {
       autosize: true,
       margin: { l: 55, r: 24, t: 24, b: 70 },
@@ -241,7 +251,15 @@ export default function FunctionPlot({
         zerolinecolor: color("--plot-axis"),
         gridcolor: color("--plot-grid"),
       },
-      legend: { orientation: "h", y: -0.2, x: 0, font: { size: 11 } },
+      legend: {
+        orientation: inside ? "v" : "h",
+        x: inside ? (right ? 0.98 : 0.02) : 0,
+        y: inside ? (upper ? 0.98 : 0.02) : (upper ? 1.04 : -0.2),
+        xanchor: right ? "right" : "left",
+        yanchor: upper === inside ? "top" : "bottom",
+        itemdoubleclick: false,
+        font: { size: 11 },
+      },
       shapes,
       hovermode: "closest",
       hoverlabel: {
@@ -251,7 +269,7 @@ export default function FunctionPlot({
       },
       dragmode: "pan",
       uirevision: `${scene.xMin},${scene.xMax},${scene.yMin},${scene.yMax}`,
-      showlegend: true,
+      showlegend: scene.showLegend ?? true,
     };
     return { traces, layout };
   }, [scene, theme]);
@@ -281,6 +299,13 @@ export default function FunctionPlot({
         if (cancelled) return;
         setError("");
         const el = target as unknown as PlotlyHTMLElement;
+        el.removeAllListeners?.("plotly_legendclick");
+        el.on("plotly_legendclick", event => {
+          const curve = scene.curves[event.curveNumber];
+          if (!curve) return true;
+          toggleRef.current(curve.id);
+          return false;
+        });
         el.removeAllListeners?.("plotly_click");
         el.on("plotly_click", (event) => {
           const x = event.points?.[0]?.x;

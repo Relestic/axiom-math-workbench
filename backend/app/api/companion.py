@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from ..adapters.llm import chat, use_local_ai
 from ..db import get_session
 from ..errors import ApiError, parse_json
+from ..schemas.visual import LegendPosition, LineDash
 from ..schemas.diagram import DIAGRAM_FORMAT, DiagramNode, DiagramScene, NodeId, ViewBox
 from .utils import limit
 
@@ -53,6 +54,22 @@ class CurvePatch(Action):
     domainMax: float | None = None
     leftOpen: bool | None = None
     rightOpen: bool | None = None
+
+
+class LegendPatch(Action):
+    type: Literal["set_legend"]
+    legendPosition: LegendPosition | None = None
+    showLegend: bool | None = None
+
+
+class CurveStyle(Action):
+    type: Literal["set_curve_style"]
+    id: str | None = Field(None, min_length=1, max_length=24)
+    legendName: str | None = Field(None, max_length=60, pattern=r"^[^<>\x00-\x1f]*$")
+    color: str | None = Field(None, pattern=r"^(auto|#[a-fA-F0-9]{6})$")
+    dash: LineDash | None = None
+    visible: bool | None = None
+    showInLegend: bool | None = None
 
 
 class RemoveCurve(Action):
@@ -122,7 +139,7 @@ class SetDiagramView(Action):
 
 
 ACTIONS = TypeAdapter(Annotated[
-    ProofAction | SceneAction | CurvePatch | RemoveCurve | ClearCurves | RangePatch
+    ProofAction | SceneAction | LegendPatch | CurveStyle | CurvePatch | RemoveCurve | ClearCurves | RangePatch
     | ModePatch | ParameterRange | SurfaceExpression | SurfaceView | SetDiagram | UpsertDiagramNode
     | RemoveDiagramNode | SetDiagramView, Field(discriminator="type"),
 ])
@@ -147,7 +164,7 @@ def normalize_action(action):
             literal = value.strip()
             if key in NUMBER_FIELDS and NUMBER_LITERAL.fullmatch(literal):
                 value = float(literal)
-            elif key in {"leftOpen", "rightOpen"} and literal in {"true", "false"}:
+            elif key in {"leftOpen", "rightOpen", "visible", "showLegend", "showInLegend"} and literal in {"true", "false"}:
                 value = literal == "true"
         patch[key] = value
     return patch
@@ -179,10 +196,13 @@ def parse_answer(raw):
             except ValidationError as exc:
                 reason = action_error(exc)
             else:
-                if kind not in {"set_range", "set_surface_range"} or len(patch) > 1:
+                if kind in {"set_legend", "set_curve_style"} and not (patch.keys() - {"type", "id"}):
+                    reason = "请至少指定一项图例设置"
+                elif kind not in {"set_range", "set_surface_range"} or len(patch) > 1:
                     actions.append(patch)
                     continue
-                reason = "至少需要一个范围边界（xMin、xMax、yMin 或 yMax）"
+                else:
+                    reason = "至少需要一个范围边界（xMin、xMax、yMin 或 yMax）"
         dropped.append({"index": index, "type": kind if isinstance(kind, str) else "未知操作", "reason": reason})
     return {
         "display_markdown": answer.display_markdown,
@@ -196,7 +216,13 @@ PROMPT = """你是数学分析伴学老师。用中文回答本轮问题，利�
 输出一个 JSON 对象，display_markdown 是简短的教材式讲解，数学用 $...$ 或 $$...$$；
 需要操作时按执行顺序给出 actions 数组（最多 6 项），否则返回空数组。
 证明：highlight_proof_step 传上下文给出的 ref。已有控件可用 set_scene_param 传 name 和数值 value。
+二维图例：修改图例或样式时不要重写公式。根据 function_scene.curves 数组顺序、id、名称或表达式定位，省略 id 指 activeId；目标不明确时先追问。
+set_curve_style 传 id 及需要改变的字段。legendName 是图例显示名（最多60字，空串恢复默认），color 为 #RRGGBB 或 auto，
+dash 为 solid 实线、dash 虚线、dot 点线、dashdot 点划线。showInLegend 控制单个图例项，visible 控制曲线本身，不要混淆。
+set_legend 传 showLegend 控制整体显隐，legendPosition 选 bottom、top、top-left、top-right、bottom-left、bottom-right。
+例如“第二条线改红色虚线，图例放右上角”：先 set_curve_style 指定第二条曲线实际 id、color="#dc2626"、dash="dash"，再 set_legend 指定 legendPosition="top-right"、showLegend=true。
 二维：set_curve 和 add_curve 必填 expression，可选 id、label、domainMin、domainMax、leftOpen、rightOpen。
+若同时要求改公式、样式和范围，按顺序一次给出整组操作。新增曲线并设样式时给 add_curve 指定未用的 id，再用相同 id 调用 set_curve_style。
 改主曲线时省略 id。分段函数用多条带 domainMin/domainMax 的曲线表示，禁止使用三元表达式 ? :。
 remove_curve 传上下文给出的 id，至少留一条曲线；clear_comparison_curves 不加字段，仅保留主曲线。
 set_range 可传 xMin、xMax、yMin、yMax，轴跨度至少 0.01。set_mode 的 mode 可为

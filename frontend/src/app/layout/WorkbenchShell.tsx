@@ -27,9 +27,11 @@ export function WorkbenchShell({ page, desk, rail, children, collapsed }: {
     const openForReview = () => setDockCollapsed(false);
     narrow.addEventListener("change", onResize);
     window.addEventListener("axiom:explain-attempt", openForReview);
+    window.addEventListener("axiom:edit-legend", openForReview);
     return () => {
       narrow.removeEventListener("change", onResize);
       window.removeEventListener("axiom:explain-attempt", openForReview);
+      window.removeEventListener("axiom:edit-legend", openForReview);
     };
   }, []);
   return <div className="workbench-shell" data-rail={collapsed ? "closed" : "open"} data-dock={dockCollapsed ? "closed" : "open"}>

@@ -1,3 +1,4 @@
+import { completed } from "./maps/studyPlan";
 import { personal } from "../data/personal";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -49,7 +50,7 @@ export function Dashboard({
   const gapCount = summary.graph.gaps;
   const conceptTotal = summary.mastery.conceptTotal;
   const graphStats = dashboard.graphStats;
-  const practiceTotals = dashboard.practiceTotals;
+
   const currentConcept = summary.current.conceptName || (personal ? "" : "一致连续");
   return (
     <div className="dashboard">
@@ -73,7 +74,7 @@ export function Dashboard({
         <div>
           <Eye size={17} />
           <strong>可视化视图</strong>
-          <span className="muted">把整本书的练习分布与知识依赖摆到眼前</span>
+          <span className="muted">查看知识点之间的联系，安排下一次练习</span>
         </div>
         <div className="segmented">
           <button
@@ -94,9 +95,9 @@ export function Dashboard({
         {[
           {
             id: "practice-map",
-            title: "书中的知识点练习可视化",
+            title: "接下来的学习建议",
             subtitle:
-              "章节依赖星图：章节之间的依赖与掌握度一图看清，薄弱环节染成粉色",
+              "根据已提交的练习，推荐下一次练习的章节和知识点",
             icon: LayoutGrid,
             teal: false,
           },
@@ -128,10 +129,7 @@ export function Dashboard({
             <div className="preview-stats">
               {(index === 0
                 ? [
-                    [
-                      "已覆盖格子",
-                      `${practiceTotals.coveredCells ?? 8} / ${practiceTotals.cells ?? 40}`,
-                    ],
+                    ["已提交", `${count} 次`],
                     ["知识主题", `${conceptTotal} 个`],
                     ["待复习", `${reviewCount} 项`],
                   ]
@@ -153,13 +151,13 @@ export function Dashboard({
               <small className={index ? "teal-text" : "orange-text"}>
                 {personal && !currentConcept ? "◉ 还没有学习卡片 · 上传教材后开始" : index
                   ? `◉ ${currentConcept} ← 回顾定义、证明与练习`
-                  : `◉ ${currentConcept} · 从量词理解开始补强`}
+                  : data.attempts.some(completed) ? "查看下一步练习方向" : "目前尚没有推荐"}
               </small>
               <button
                 className={`btn ${index ? "dark" : "primary"}`}
                 onClick={() => onNavigate(item.id)}
               >
-                {index ? "打开数学总地图" : "打开练习星图"}
+                {index ? "打开数学总地图" : "查看学习建议"}
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -239,8 +237,8 @@ export function Dashboard({
             ],
             [
               "practice-map",
-              "掌握度与学习链路",
-              "查看真实练习分布，寻找下一步",
+              "接下来的学习建议",
+              "根据作答记录选择下一章练习",
               TrendingUp,
             ],
           ].map(([id, label, desc, Icon]: any) => (

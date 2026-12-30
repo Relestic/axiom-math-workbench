@@ -9,7 +9,7 @@ export const navigation = [
 
 export const subpages = {
   desk: { textbook:"讲义定义", proof:"证明思路", exercises:"练习", review:"复盘", explore:"2D 函数", surface:"3D 曲面", diagram:"文字图解", pdf:"课本原文" },
-  atlas: { "knowledge-map":"知识地图", "practice-map":"练习分布", diagnostic:"前置诊断" },
+  atlas: { "knowledge-map":"知识地图", "practice-map":"接下来的学习建议", bookmarks:"我的收藏" },
   shelf: { books:"教材书架", notes:"我的笔记", archive:"学习存档" },
 } as const;
 

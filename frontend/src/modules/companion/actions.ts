@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { legendPosition, lineDash, lineColor, legendName } from "../../lib/plotScene";
 import { diagramSceneSchema, diagramNodeSchema, nodeId, viewBoxSchema } from "../visualization/diagram/schema";
 
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -36,6 +37,10 @@ const action = z.discriminatedUnion("type", [
   z.strictObject({type: z.literal("set_scene_param"), name: z.string().min(1).max(100), value: number}),
   z.strictObject({type: z.literal("set_curve"), ...curve}),
   z.strictObject({type: z.literal("add_curve"), ...curve}),
+  z.strictObject({type: z.literal("set_legend"), legendPosition: legendPosition.optional(), showLegend: boolean.optional()}),
+  z.strictObject({type: z.literal("set_curve_style"), id: z.string().min(1).max(24).optional(),
+    legendName: legendName.optional(), color: z.union([lineColor, z.literal("auto")]).optional(),
+    dash: lineDash.optional(), visible: boolean.optional(), showInLegend: boolean.optional()}),
   z.strictObject({type: z.literal("remove_curve"), id: z.string()}),
   z.strictObject({type: z.literal("clear_comparison_curves")}),
   z.strictObject({type: z.literal("set_range"), ...range}),
@@ -51,6 +56,9 @@ export const actionSchema = z.preprocess(input => {
   if (!input || typeof input !== "object" || Array.isArray(input)) return input;
   return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null));
 }, action).refine(patch => {
+  if (patch.type !== "set_curve_style" && patch.type !== "set_legend") return true;
+  return Object.entries(patch).some(([k,v]) => k !== "id" && k !== "type" && v !== undefined);
+}, "请至少指定一项图例设置").refine(patch => {
   if (patch.type !== "set_range" && patch.type !== "set_surface_range") return true;
   return patch.xMin !== undefined || patch.xMax !== undefined || patch.yMin !== undefined || patch.yMax !== undefined;
 }, "至少需要一个范围边界（xMin、xMax、yMin 或 yMax）");

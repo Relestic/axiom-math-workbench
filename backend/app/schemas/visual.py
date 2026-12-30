@@ -14,11 +14,19 @@ CURVE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,24}$")
 MODE = Literal["graph", "continuity", "derivative", "integral", "taylor"]
 
 
+LegendPosition = Literal["bottom", "top", "top-left", "top-right", "bottom-left", "bottom-right"]
+LineDash = Literal["solid", "dash", "dot", "dashdot"]
+
+
 class CurveModel(StrictModel):
     id: str
     expression: str = Field(min_length=1, max_length=300)
     label: str = Field(default="", max_length=60)
     visible: bool = True
+    legendName: str | None = Field(None, max_length=60, pattern=r"^[^<>\x00-\x1f]*$")
+    color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    dash: LineDash | None = None
+    showInLegend: bool | None = None
     domainMin: float | None = Field(default=None, ge=-10000, le=10000)
     domainMax: float | None = Field(default=None, ge=-10000, le=10000)
     leftOpen: bool = False
@@ -69,6 +77,8 @@ class SceneModel(StrictModel):
     activeId: str = Field(min_length=1, max_length=24)
     parameters: list[ParameterModel] = Field(default_factory=list, max_length=8)
     mode: MODE = "graph"
+    legendPosition: LegendPosition | None = None
+    showLegend: bool | None = None
     xMin: float = Field(ge=-10000, le=10000)
     xMax: float = Field(ge=-10000, le=10000)
     yMin: float = Field(ge=-10000, le=10000)

@@ -1275,3 +1275,7 @@
     margin-left: 0;
   }
 }
+
+.bookmark-control{display:inline-grid;gap:4px;justify-items:start}
+.bookmark-control [aria-pressed=true]{color:var(--primary);border-color:currentColor}
+.bookmark-control small{max-width:220px;color:var(--text)}

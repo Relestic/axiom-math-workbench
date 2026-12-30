@@ -1,0 +1,10 @@
+.atlas-study{display:grid;gap:14px;max-width:860px;margin:16px auto;overflow-wrap:anywhere}
+.atlas-study h1{font-size:22px;margin:0 0 4px}
+.atlas-study .card{padding:clamp(16px,3vw,28px)}
+.atlas-study h2{font-size:18px;margin:10px 0 4px}
+.atlas-study p{line-height:1.8}
+.atlas-study .study-task{background:var(--surface-raised);border-left:3px solid var(--primary);padding:12px 16px}
+.atlas-study .button-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.atlas-study .card>small{display:block;margin-top:12px}
+.study-bookmark{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.study-bookmark>div:first-child{flex:1 1 230px;min-width:0}
