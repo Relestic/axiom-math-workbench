@@ -69,25 +69,23 @@ export function useNotes(source: DataSource) {
         }
         offlineNotes.write(remove);
       },
-      async toggleBookmark(conceptId: string) {
+      async setBookmark(conceptId: string, active: boolean) {
         if (source === "offline") {
           offlineBookmarks.write((current) =>
-            current.includes(conceptId)
-              ? current.filter((id) => id !== conceptId)
-              : [...current, conceptId],
+            active ? [...new Set([conceptId,...current])] : current.filter(id => id !== conceptId),
           );
           return;
         }
 
         const pending = pendingBookmarks.current;
-        if (pending.has(conceptId)) return;
-        const active = !bookmarks.includes(conceptId);
+        if (pending.has(conceptId)) throw Error("正在同步");
+
         pending.add(conceptId);
         try {
           await toggleBookmarkRequest(conceptId, active);
           setServerBookmarks((current) =>
             active
-              ? [...new Set([...current, conceptId])]
+              ? [...new Set([conceptId, ...current])]
               : current.filter((id) => id !== conceptId),
           );
         } finally {
@@ -95,7 +93,7 @@ export function useNotes(source: DataSource) {
         }
       },
     }),
-    [bookmarks, offlineBookmarks.write, offlineNotes.write, source],
+    [offlineBookmarks.write, offlineNotes.write, source],
   );
 
   return { notes, bookmarks, loadServer, reloadOffline, commands };

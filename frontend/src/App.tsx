@@ -43,9 +43,7 @@ const Dashboard = lazy(() =>
 const Notes = lazy(() =>
   import("./pages/Notes").then((module) => ({ default: module.Notes })),
 );
-const Diagnostic = lazy(() =>
-  import("./pages/Diagnostic").then((module) => ({ default: module.Diagnostic })),
-);
+const Bookmarks = lazy(() => import("./pages/maps/Bookmarks"));
 const LocalTextbook = lazy(() =>
   import("./pages/LocalTextbook").then((module) => ({
     default: module.LocalTextbook,
@@ -400,7 +398,7 @@ export default function App() {
               }}
             />
           )}
-          {page === "diagnostic" && <Diagnostic onNavigate={navigate} />}
+          {page === "bookmarks" && <Bookmarks onRead={readGraphUnit} notify={notify} />}
           </Suspense>
         </main>
         <footer className="app-footer">
@@ -456,7 +454,7 @@ export default function App() {
                 </p>
                 <div className="info-strip">
                   {session.serverMode
-                    ? "当前已登录后端：内容、练习、作答、笔记、诊断和学习进度都来自服务端。"
+                    ? "当前已登录后端：内容、练习、作答、笔记和学习进度都来自服务端。"
                     : "本地学习记录可在「书架与笔记」中导出和恢复。"}
                   可从顶部 AI 徽章选择已登录的本机 Codex（免填 Key），或配置 DeepSeek、ChatGPT (OpenAI) 的 API Key。
                 </div>
