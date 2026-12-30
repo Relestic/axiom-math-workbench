@@ -149,8 +149,8 @@ export function queryDeskWorkspace(studyPane: string, boardPane: string, boardCo
   if (boardContext?.function_scene) {
     const scene = record(boardContext.function_scene);
     context.function_scene = {
-      ...fields(scene, ["active_expression", "mode", "range", "controls"]),
-      curves: items(scene.curves).map(curve => fields(curve, ["id", "label", "expression", "domainMin", "domainMax"])),
+      ...fields(scene, ["active_expression", "activeId", "mode", "range", "controls", "legendPosition", "showLegend"]),
+      curves: items(scene.curves).map(curve => fields(curve, ["id", "label", "expression", "domainMin", "domainMax", "visible", "legendName", "color", "dash", "showInLegend"])),
       parameters: items(scene.parameters).map(parameter => fields(parameter, ["name", "value", "min", "max"])),
     };
   } else if (boardContext?.surface_scene) {

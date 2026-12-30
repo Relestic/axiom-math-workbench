@@ -1,3 +1,4 @@
+import { LegendEditor } from "./LegendEditor";
 import { Undo2 } from "lucide-react";
 import FunctionPlot from "../../../pages/FunctionPlot";
 import type { FunctionWorkspaceState } from "../hooks/useFunctionWorkspace";
@@ -29,7 +30,12 @@ export function FunctionChart({ state }: { state: FunctionWorkspaceState }) {
           撤销修改
         </button>
       </div>
+      <LegendEditor state={state} />
       <FunctionPlot
+        onToggle={id => {
+          if (!dirty) state.patch({curves: scene.curves.map(c =>
+            c.id === id ? {...c, visible: !c.visible} : c)});
+        }}
         scene={scene}
         onPoint={(x) => {
           if (!dirty)

@@ -106,6 +106,22 @@ export function functionParameterCandidate(
 
 function composeFunctionAction(scene: Scene, action: WorkspaceAction): Scene {
   switch (action.type) {
+    case "set_legend": {
+      const { type, ...patch } = action;
+      return applyFunctionScene({ ...scene, ...patch });
+    }
+    case "set_curve_style": {
+      const { type, id = scene.activeId, color, ...style } = action;
+      if (!scene.curves.some(curve => curve.id === id)) throw new Error("指定的曲线不存在");
+      const curves = scene.curves.map(curve => {
+        if (curve.id !== id) return curve;
+        const next = { ...curve, ...style };
+        if (color === "auto") delete next.color;
+        else if (color) next.color = color;
+        return next;
+      });
+      return applyFunctionScene({ ...scene, curves });
+    }
     case "set_curve":
     case "add_curve": {
       const { type, id: requestedId, ...patch } = action;
