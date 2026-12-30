@@ -40,7 +40,7 @@ export function AttemptInsights({attempt,navigate}: {attempt:Attempt; navigate:(
       <p>练习重点 · <MathText>{review.error_focus}</MathText></p></>}
     {attempt.feedback?.ai_review_notice && <p role="status">{attempt.feedback.ai_review_notice}</p>}
     <div className="button-row">
-      <button type="button" className="btn" onClick={explain}>让小刻讲讲错在哪</button>
+      <button type="button" className="btn" onClick={explain}>让 Hiyori 讲讲错在哪</button>
       <button type="button" className="btn" disabled={busy} onClick={() => void generate()}>{busy ? "正在生成变式题…" : "针对这个薄弱点再出一道变式题"}</button>
     </div>
     {notice && <p role="status">{notice}</p>}

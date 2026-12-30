@@ -298,7 +298,7 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
                 </div>
               ))}
             </div>
-            {unit.source && <a
+            <a
               className="source-link"
               href={unit.source}
               target="_blank"
@@ -306,7 +306,7 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
             >
               <ExternalLink size={14} />
               参考：UC Davis 分析讲义（外部原文）
-            </a>}
+            </a>
           </section>
         </div>
       </div>

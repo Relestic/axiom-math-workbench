@@ -3,23 +3,19 @@
 from pathlib import Path
 from threading import RLock
 
-from flask import Blueprint, current_app, make_response, request, send_file
+from flask import Blueprint, current_app, request, send_file
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ..adapters.files import read_pdf_upload
-from ..auth import client_ip
 from ..db import get_session
 from ..errors import ApiError, parse_json
 from ..models import Asset
-from ..modules import local_accounts as accounts
 from ..modules import local_textbooks as shelf
-
 from ..modules.local_practice import CardExerciseRequest, generate_card_exercises, practice_attempts
 from .local_only import local_learner, require_local
 from .local_practice import bp as practice_bp
-from .utils import limit
 
 bp = Blueprint("local_workstation", __name__, url_prefix="/api/v1/local")
 bp.before_request(require_local)
@@ -156,91 +152,3 @@ def card_visual(card_id):
     visual = shelf.generate_card_visual(session, local_learner(session), card_id)
     session.commit()
     return {"card_id": card_id, "visual": visual}
-
-
-# --- Local accounts (email + password, stored on this machine only) ---
-
-
-class AccountRegister(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=1, max_length=200)
-    display_name: str = Field(default="", max_length=40)
-
-
-class AccountLogin(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=1, max_length=200)
-
-
-class AccountProfile(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    display_name: str = Field(default="", max_length=40)
-
-
-class AccountPassword(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    current_password: str = Field(min_length=1, max_length=200)
-    new_password: str = Field(min_length=1, max_length=200)
-
-
-@bp.get("/accounts/me")
-def account_me():
-    session = get_session()
-    user = accounts.from_request(session)
-    return {
-        "account": accounts.public_account(user) if user is not None else None,
-        "guest": {"display_name": "林越"},
-    }
-
-
-@bp.post("/accounts/register")
-def account_register():
-    limit("register")
-    payload = parse_json(AccountRegister)
-    session = get_session()
-    user = accounts.register(session, payload.email, payload.password, payload.display_name)
-    response = make_response({"account": accounts.public_account(user)}, 201)
-    accounts.remember(response, user)
-    return response
-
-
-@bp.post("/accounts/login")
-def account_login():
-    payload = parse_json(AccountLogin)
-    limit("login", f"{client_ip()}:{payload.email.strip().lower()}")
-    session = get_session()
-    user = accounts.authenticate(session, payload.email, payload.password)
-    response = make_response({"account": accounts.public_account(user)})
-    accounts.remember(response, user)
-    return response
-
-
-@bp.post("/accounts/logout")
-def account_logout():
-    response = make_response({"logged_out": True})
-    accounts.forget(response)
-    return response
-
-
-@bp.patch("/accounts/me")
-def account_profile():
-    payload = parse_json(AccountProfile)
-    session = get_session()
-    user = accounts.from_request(session)
-    if user is None:
-        raise ApiError("unauthorized", "尚未登录本机账号")
-    accounts.rename(session, user, payload.display_name)
-    return {"account": accounts.public_account(user)}
-
-
-@bp.post("/accounts/password")
-def account_password():
-    payload = parse_json(AccountPassword)
-    session = get_session()
-    user = accounts.from_request(session)
-    if user is None:
-        raise ApiError("unauthorized", "尚未登录本机账号")
-    accounts.change_password(session, user, payload.current_password, payload.new_password)
-    return {"changed": True}

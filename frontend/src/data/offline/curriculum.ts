@@ -1,8 +1,7 @@
-import { personal } from "../personal";
 import type { CurriculumUnit, Exercise } from "../../domain/types";
 import { builtinVisuals } from "./cardVisuals";
 
-export const offlineCurriculum: CurriculumUnit[] = personal ? [] : [
+export const offlineCurriculum: CurriculumUnit[] = [
   {
     id: "continuous",
     title: "函数的连续性",

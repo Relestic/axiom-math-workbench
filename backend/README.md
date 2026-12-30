@@ -64,7 +64,16 @@ python run.py
 
 Windows 下也可以双击项目根目录的 `启动后端.cmd`。它会检查依赖、初始化数据库、写入种子数据并启动服务。
 
-管理员首次初始化前请设置 AXIOM_ADMIN_EMAIL 和 AXIOM_ADMIN_PASSWORD。服务器应设置独立的 AXIOM_SECRET_KEY 和 AXIOM_DEMO_INVITE_CODE。本机便携版不需要这些设置，也不提供固定演示密码。使用默认空间或注册本机账号即可。
+种子数据默认创建：
+
+| 账号 | 密码 | 角色 |
+| --- | --- | --- |
+| `admin@axiom.local` | `axiom-admin-2026` | 管理员 |
+| `demo@axiom.local` | `axiom-demo-2026` | 学生（仅 `--demo`） |
+
+演示邀请码 `AXIOM-DEMO-2026` 只保存哈希，明文仅用于本地演示。部署前必须通过 `.env` 更换管理员密码、`AXIOM_SECRET_KEY` 和邀请码。
+
+`seed` 是幂等的：已有教材时不会重复写入内容，但仍会补齐管理员和演示邀请码。`reset --yes` 会删除本地 SQLite 数据库并重建，仅用于演示环境。
 
 ### 常用命令
 
@@ -170,7 +179,7 @@ backend/
 # 登录
 curl -X POST http://127.0.0.1:8000/api/v1/auth/login `
   -H "Content-Type: application/json" `
-  -d '{\"email\":\"demo@axiom.local\",\"password\":\"<首次初始化的演示密码>\"}'
+  -d '{\"email\":\"demo@axiom.local\",\"password\":\"axiom-demo-2026\"}'
 
 # 保存图像场景
 curl -X POST http://127.0.0.1:8000/api/v1/visualizations/scenes `
@@ -289,7 +298,7 @@ python online_server.py
 cloudflared tunnel --url http://127.0.0.1:8080
 ```
 
-输出中的 `https://...trycloudflare.com` 就是预览地址。管理员密码和邀请码使用 `.env.online` 中的随机值，不对外公开。
+输出中的 `https://...trycloudflare.com` 就是预览地址。演示学生仍是 `demo@axiom.local` / `axiom-demo-2026`；管理员密码和邀请码使用 `.env.online` 中的随机值，不对外公开。
 
 注意：
 

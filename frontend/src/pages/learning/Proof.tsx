@@ -209,7 +209,7 @@ function ProofSteps({ onNavigate, onSaveNote, notify, onReadSource }: SourceProp
             <li key={ref}><MathText>{text}</MathText></li>
           ))}
         </ol>
-        {unit.textbookSource ? <SourcePageButton source={unit.textbookSource} read={onReadSource} /> : unit.source && <a
+        {unit.textbookSource ? <SourcePageButton source={unit.textbookSource} read={onReadSource} /> : <a
           className="source-link"
           href={unit.source}
           target="_blank"

@@ -1,4 +1,3 @@
-import { personal } from "../../data/personal";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { useAppData } from "../../app/DataProvider";
@@ -67,7 +66,7 @@ export function DeskCardNavigation() {
       if (card.textbookSource) byBook.get(card.textbookSource.textbookId)?.push(card);
       else lectures.push(card);
     }
-    const lectureTitle = data.source === "offline" ? (personal ? "我的学习卡片" : "示例讲义 · 数学分析") : "课程讲义";
+    const lectureTitle = data.source === "offline" ? "示例讲义 · 数学分析" : "课程讲义";
     return [
       { id: "", title: `${lectureTitle}（${lectures.length} 讲）`, cards: lectures },
       ...localBooks.map(book => {

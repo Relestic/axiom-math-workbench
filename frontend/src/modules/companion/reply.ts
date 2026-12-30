@@ -1,20 +1,31 @@
 import { z } from "zod";
+import speech from "../../../../backend/app/modules/spoken_math.json";
 import { ApiError, apiFetch } from "../../lib/api";
 import type { CurriculumUnit, ClassicSet } from "../../domain/types";
 import { actionError, actionSchema, type WorkspaceAction } from "./actions";
 import { fitCompanionContext } from "./context";
 export { actionSchema };
 
+function rules(text: string, entries: string[][]) {
+  for (const [pattern, replacement] of entries) text = text.replace(new RegExp(pattern, "g"), replacement);
+  return text;
+}
+export function spokenMath(text: string): string {
+  const symbols: Record<string, string> = speech.symbols;
+  const converted = Array.from(rules(text, speech.rules), char => symbols[char] ?? char).join("");
+  return rules(converted, speech.cleanup).trim();
+}
 export type Action = WorkspaceAction;
 const droppedAction = z.object({index: z.number().int().nonnegative(), type: z.string(), reason: z.string().min(1)});
 type DroppedAction = z.infer<typeof droppedAction>;
 const responseSchema = z.object({
   display_markdown: z.string().min(1).max(6000),
+  spoken_text: z.string().max(3400),
   actions: z.array(z.unknown()).max(6).optional(),
   dropped: z.array(droppedAction).max(6).default([]),
 });
-export type Reply = {display_markdown: string; actions: Action[]; dropped: DroppedAction[]};
-export type Message = {role: "user" | "assistant"; content: string; local?: boolean};
+export type Reply = {display_markdown: string; spoken_text: string; actions: Action[]; dropped: DroppedAction[]};
+export type Message = {role: "user" | "assistant"; content: string; spoken?: string; local?: boolean};
 
 export function formatActionNotice(dropped: DroppedAction[], batch?: {count: number; reason: string}) {
   const count = dropped.length + (batch?.count ?? 0);
@@ -55,7 +66,7 @@ export async function requestReply(question: string, context: Record<string, unk
     index++;
   }
   dropped.sort((a, b) => a.index - b.index);
-  return {display_markdown: parsed.display_markdown, actions, dropped};
+  return {display_markdown: parsed.display_markdown, spoken_text: spokenMath(parsed.spoken_text || parsed.display_markdown), actions, dropped};
 }
 
 export function localReply(question: string, unit: CurriculumUnit, classic: ClassicSet | undefined,
@@ -81,5 +92,5 @@ export function localReply(question: string, unit: CurriculumUnit, classic: Clas
   } else {
     display = unit.definition + "\n\n" + unit.formula;
   }
-  return {display_markdown: display, actions: [], dropped: []};
+  return {display_markdown: display, spoken_text: spokenMath(display), actions: [], dropped: []};
 }

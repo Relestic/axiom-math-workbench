@@ -111,7 +111,7 @@ export function DeskWorkbench({ pane, initialBoard, navigate, renderPane, onActi
   const toggleButton = useRef<HTMLButtonElement>(null);
   const restoreToggleFocus = useRef(false);
   if (pane !== desk.route) setDesk(openRoute(pane, desk));
-  // Explicit tabs and 小刻 reveals win until the learner changes cards.
+  // Explicit tabs and Hiyori reveals win until the learner changes cards.
   useLayoutEffect(() => {
     if (!unit) return;
     const sameCard = unit.id === seenCard.current;

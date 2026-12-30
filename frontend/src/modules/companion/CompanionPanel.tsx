@@ -1,10 +1,10 @@
-import { personal } from "../../data/personal";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Send, Volume2, VolumeX, Square } from "lucide-react";
 import { useAppData } from "../../app/DataProvider";
 import { MathText, SymbolBar, MathPreview } from "../../components/Math";
 import { useAIConnection } from "../ai/connection";
-import { companionErrorMessage, formatActionNotice, localReply, requestReply, type Message } from "./reply";
+import type { CompanionStage } from "./CompanionStage";
+import { companionErrorMessage, formatActionNotice, localReply, requestReply, spokenMath, type Message } from "./reply";
 import { queryDeskWorkspace, queryWorkspace, type DeskPanes } from "./workspace";
 import "./panel.css";
 
@@ -34,8 +34,8 @@ function object(value: unknown): Record<string,unknown> {
 }
 function string(value: unknown): string | undefined { return typeof value === "string" ? value : undefined; }
 
-export function CompanionPanel({page, desk}: {
-  page:string; desk?: DeskPanes;
+export function CompanionPanel({page, desk, stage, stageView}: {
+  page:string; desk?: DeskPanes; stage:RefObject<CompanionStage | null>; stageView: ReactNode;
 }) {
   const {data, selectedConceptId} = useAppData();
   const {status} = useAIConnection();
@@ -44,14 +44,24 @@ export function CompanionPanel({page, desk}: {
   const [input,setInput] = useState("");
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState("");
+  const [muted,setMuted] = useState(() => localStorage.getItem("axiom-companion-muted") === "true");
+  const [speaking,setSpeaking] = useState(false);
   const [symbolsOpen,setSymbolsOpen] = useState(false);
+  const mutedRef = useRef(muted);
   const request = useRef<AbortController | null>(null);
   const sequence = useRef(0);
+  const speechId = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const scope = (desk ? "desk" : page) + "/" + selectedConceptId;
   const previousScope = useRef(scope);
   const requestedScope = useRef<string | null>(null);
+
+  function stopVoice() {
+    speechId.current++;
+    stage.current?.stopSpeaking();
+    setSpeaking(false);
+  }
 
   function cancelQuestion() {
     sequence.current++;
@@ -68,11 +78,13 @@ export function CompanionPanel({page, desk}: {
       return;
     }
     cancelQuestion();
+    stopVoice();
     setNotice("");
   }, [scope]);
   useLayoutEffect(() => () => {
     sequence.current++;
     request.current?.abort();
+    stopVoice();
   }, []);
 
   useEffect(() => {
@@ -80,19 +92,47 @@ export function CompanionPanel({page, desk}: {
     if (box) box.scrollTop = box.scrollHeight;
   }, [turns,busy]);
 
+  async function read(text: string) {
+    stopVoice();
+    const id = speechId.current;
+    setSpeaking(true);
+    try {
+      const {createMouthDriver} = await import("./voice");
+      if (id !== speechId.current || mutedRef.current) return;
+      if (!stage.current) throw new Error("舞台正在载入，请稍后点击朗读。");
+      await stage.current.speak({text, driver:createMouthDriver()});
+    } catch (cause) {
+      if (id === speechId.current) setNotice(cause instanceof Error ? cause.message : "朗读暂不可用。");
+    } finally {
+      if (id === speechId.current) setSpeaking(false);
+    }
+  }
+
   useEffect(() => {
     const explain = (event: Event) => {
       const item = (event as CustomEvent<{content:string;reviewed:boolean;title:string}>).detail;
       if (!item || typeof item.content !== "string" || !item.content) return;
       cancelQuestion();
+      stopVoice();
       setNotice("");
+      const spoken = spokenMath(item.content);
       setTurns(current => [...current.slice(-28),
         {role:"user", content:"讲讲这份作答：" + item.title, scope},
-        {role:"assistant", content:item.content, local:!item.reviewed, scope}]);
+        {role:"assistant", content:item.content, spoken, local:!item.reviewed, scope}]);
+      if (mutedRef.current) void stage.current?.playMotion("TapBody");
+      else void read(spoken);
     };
     window.addEventListener("axiom:explain-attempt", explain);
     return () => window.removeEventListener("axiom:explain-attempt", explain);
   }, [scope]);
+
+  function toggleMute() {
+    const next = !muted;
+    mutedRef.current = next;
+    setMuted(next);
+    if (next) stopVoice();
+    try { localStorage.setItem("axiom-companion-muted",String(next)); } catch { /* session preference */ }
+  }
 
   async function ask(raw:string) {
     const question = raw.trim();
@@ -112,6 +152,7 @@ export function CompanionPanel({page, desk}: {
     requestedScope.current = null;
     const controller = new AbortController();
     request.current = controller;
+    stopVoice();
     setBusy(true);
     setNotice("");
     setInput("");
@@ -151,7 +192,9 @@ export function CompanionPanel({page, desk}: {
       }
       const actionNotice = formatActionNotice(reply.dropped, failedBatch);
       setTurns(items => [...items.slice(-29), {role:"assistant",content:reply.display_markdown,
-        local, scope, actionNotice}]);
+        spoken:reply.spoken_text, local, scope, actionNotice}]);
+      if (mutedRef.current) void stage.current?.playMotion("TapBody");
+      else void read(reply.spoken_text);
     } catch (cause) {
       if (id === sequence.current && !controller.signal.aborted) {
         setNotice(companionErrorMessage(cause));
@@ -163,31 +206,37 @@ export function CompanionPanel({page, desk}: {
 
   return <section className="companion-panel" aria-label="伴学对话">
     <header className="companion-stage-region">
-      <div className="companion-stage" aria-label="小刻舞台" />
+      {stageView}
       <div className="companion-stage-tools">
-        <span className="companion-status" role="status" data-state={busy ? "busy" : "idle"}>
-          {busy ? "思考中" : "待命"}
+        <span className="companion-status" role="status" data-state={busy ? "busy" : speaking ? "speaking" : "idle"}>
+          {busy ? "思考中" : speaking ? "讲解中" : "待命"}
         </span>
+        <button type="button" className="icon-button" aria-label={muted ? "开启伴学朗读" : "静音只看字幕"}
+          title={muted ? "开启朗读" : "静音只看字幕"} aria-pressed={muted} onClick={toggleMute}>
+          {muted ? <VolumeX size={16}/> : <Volume2 size={16}/>}
+        </button>
       </div>
-      <div className="companion-topic"><strong>小刻</strong><span>{unit?.short ?? (personal ? "我的空间" : "数学分析")}</span></div>
+      <div className="companion-topic"><strong>Hiyori</strong><span>{unit?.short ?? "数学分析"}</span></div>
     </header>
     <div className="companion-transcript" role="log" aria-label="伴学对话记录" aria-live="polite" ref={transcript}>
       {!turns.length && <p className="companion-intro">{status?.configured
         ? "可以问我当前的证明、图像或作答。" : "选一个问题，从当前知识点的本地讲义开始。"}</p>}
       {turns.map((m,i) => <article key={i} className={"companion-bubble " + m.role}>
-        <small>{m.role === "user" ? "你" : m.local ? "小刻 · 本地讲义" : "小刻 · AI"}</small>
+        <small>{m.role === "user" ? "你" : m.local ? "Hiyori · 本地讲义" : "Hiyori · AI"}</small>
         <BubbleText text={m.content}/>
         {m.actionNotice && <p className="companion-notice" role="status">{m.actionNotice}</p>}
+        {m.spoken && !muted && <button type="button" className="read-reply" onClick={() => void read(m.spoken!)}>朗读</button>}
       </article>)}
       {busy && <p role="status" className="companion-intro">正在准备讲解…</p>}
       {notice && <p className="companion-notice" role="status">{notice}</p>}
     </div>
     <div className="companion-compose"
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSymbolsOpen(false); }}>
+      {speaking && <button type="button" className="read-reply" onClick={stopVoice}><Square size={11}/> 停止朗读</button>}
       <div className="companion-quick">{(quickQuestions[page] ?? quickQuestions.textbook).map(q =>
         <button className="btn" type="button" key={q} disabled={busy} onClick={() => void ask(q)}>{q}</button>)}</div>
       <form onSubmit={e => { e.preventDefault(); void ask(input); }}>
-        <textarea ref={field} rows={2} maxLength={2000} value={input} aria-label="向小刻提问"
+        <textarea ref={field} rows={2} maxLength={2000} value={input} aria-label="向 Hiyori 提问"
           placeholder="问问当前的步骤或公式…" onFocus={() => setSymbolsOpen(true)} onChange={e => setInput(e.target.value)} />
         {symbolsOpen && <SymbolBar inputRef={field} value={input} onChange={setInput} />}
         <MathPreview value={input} />

@@ -14,7 +14,7 @@ export function FunctionEditor({ state }: { state: FunctionWorkspaceState }) {
         </h3>
         <span>{scene.curves.length} / 4</span>
       </div>
-      <p className="fw-muted">编辑公式后按 Enter 应用，或在右侧请 小刻 改图。</p>
+      <p className="fw-muted">编辑公式后按 Enter 应用，或在右侧请 Hiyori 改图。</p>
       {draft.curves.map((curve, index) => (
         <div
           className={`fw-curve-editor ${scene.activeId === curve.id ? "active" : ""}`}

@@ -7,6 +7,7 @@ from playwright.sync_api import expect
 
 from conftest import PortableServer, backend_snapshot
 from fake_deepseek import DUMMY_KEY
+from workstation import check_speech, observe_speech
 from workstation import SOURCE_B, bootstrap, drag_pdf, export_zip, restore_into_clean_workstation
 
 
@@ -24,7 +25,7 @@ VARIANT = {
     "checks": ["尺度仅依赖精度。"], "common_errors": ["选择依赖具体点的尺度。"],
 }
 VARIANT_BUTTON = "针对这个薄弱点再出一道变式题"
-EXPLAIN_BUTTON = "让小刻讲讲错在哪"
+EXPLAIN_BUTTON = "让 Hiyori 讲讲错在哪"
 
 
 def posted(page, path, action):
@@ -76,7 +77,7 @@ LEGACY_NOTE = {
 }
 
 
-def test_review_variant_and_complete_workstation_archive(page, server, sample_pdf, tmp_path):
+def test_review_voice_variant_and_complete_workstation_archive(page, server, sample_pdf, tmp_path):
     card = {"title": "归档中的紧区间", "definition": "区间内的连续函数具有统一尺度。", "formula": "|x-y|<δ",
             "conditions": ["区间紧致", "函数连续"], "theorem": "紧区间上的连续函数一致连续。",
             "proof": ["由紧性提取子列。"], "page_start": 2, "page_end": 2}
@@ -91,10 +92,14 @@ def test_review_variant_and_complete_workstation_archive(page, server, sample_pd
     assert attempt["feedback"]["needs_review"] and attempt["ai_review"] == REVIEW
     exercise = page.locator("#desk-pane-exercises")
     expect(exercise).to_contain_text(REVIEW["steps"][0]["suggestion"])
-    page.locator(".companion-stage svg.kay-view").wait_for()
+    page.locator(".companion-stage[data-ready]").wait_for()
+    page.get_by_role("button", name="开启伴学朗读").click()
+    observe_speech(page)
     exercise.get_by_role("button", name=EXPLAIN_BUTTON).click()
     transcript = page.get_by_role("log", name="伴学对话记录")
     expect(transcript).to_contain_text(REVIEW["summary"])
+    check_speech(page, "尺度")
+    page.get_by_role("button", name="静音只看字幕").click()
 
     variant = posted(page, "/local/exercises/variant", exercise.get_by_role("button", name=VARIANT_BUTTON).click)
     assert variant["source"] == "ai-variant"

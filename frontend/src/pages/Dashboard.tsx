@@ -1,4 +1,3 @@
-import { personal } from "../data/personal";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -50,7 +49,7 @@ export function Dashboard({
   const conceptTotal = summary.mastery.conceptTotal;
   const graphStats = dashboard.graphStats;
   const practiceTotals = dashboard.practiceTotals;
-  const currentConcept = summary.current.conceptName || (personal ? "" : "一致连续");
+  const currentConcept = summary.current.conceptName || "一致连续";
   return (
     <div className="dashboard">
       <div className="page-heading">
@@ -151,7 +150,7 @@ export function Dashboard({
             </div>
             <div className="card-bottom">
               <small className={index ? "teal-text" : "orange-text"}>
-                {personal && !currentConcept ? "◉ 还没有学习卡片 · 上传教材后开始" : index
+                {index
                   ? `◉ ${currentConcept} ← 回顾定义、证明与练习`
                   : `◉ ${currentConcept} · 从量词理解开始补强`}
               </small>
@@ -205,7 +204,7 @@ export function Dashboard({
               {conceptTotal}
               <small>个模块</small>
             </strong>
-            <small className="orange-text">{currentConcept}{!personal && " · 连续性 → 定积分"}</small>
+            <small className="orange-text">{currentConcept} · 连续性 → 定积分</small>
           </div>
           <div>
             <span>待复习 / 前置缺口</span>
@@ -227,8 +226,8 @@ export function Dashboard({
           {[
             [
               "explore",
-              personal ? "学习书桌" : `续练：${currentConcept}`,
-              personal ? "上传教材后在这里学习卡片与练习" : "继续当前的图像与证明任务",
+              `续练：${currentConcept}`,
+              "继续当前的图像与证明任务",
               Play,
             ],
             [

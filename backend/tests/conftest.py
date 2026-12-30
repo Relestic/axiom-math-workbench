@@ -21,8 +21,7 @@ VAR.mkdir(parents=True, exist_ok=True)
 
 
 @pytest.fixture()
-def app(monkeypatch):
-    monkeypatch.setattr("app.seed.loader.DEFAULT_STUDENT_PASSWORD", "axiom-demo-2026")
+def app():
     run_dir = VAR / uuid.uuid4().hex
     run_dir.mkdir(parents=True, exist_ok=True)
     application = create_app(

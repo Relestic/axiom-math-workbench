@@ -1,7 +1,6 @@
-import { personal } from "../personal";
 import type { PracticeModule } from "../../domain/types";
 
-export const offlinePracticeModules: PracticeModule[] = personal ? [] : [
+export const offlinePracticeModules: PracticeModule[] = [
   {
     id: "continuous",
     name: "连续性",
