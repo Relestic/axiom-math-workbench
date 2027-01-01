@@ -1,13 +1,14 @@
 import type { DeskPanes } from "../../modules/companion/workspace";
 import { Suspense, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { BookOpen, PanelRightClose, PanelRightOpen, Presentation } from "lucide-react";
-import { CardGenerationButton, DeskCardNavigation } from "../../pages/learning/shared";
+import { DeskCardNavigation } from "../../pages/learning/shared";
 import { useAppData } from "../DataProvider";
-import { generateCardVisual } from "../../modules/teaching/localTextbooks";
+import { DeskGuide } from "../../modules/guidance/DeskGuide";
 import { useCardEnrichment } from "../../modules/teaching/useCardEnrichment";
 import type { CurriculumUnit } from "../../domain/types";
-import { cardVisualSchema, sceneField } from "../../modules/visualization/cardVisual";
+import { sceneField } from "../../modules/visualization/cardVisual";
 import { MathText } from "../../components/Math";
+import { WorkspaceBoundary } from "../../components/WorkspaceBoundary";
 import { useCardBoards } from "../../modules/visualization/useCardBoards";
 import { CardBoardContext } from "../../modules/visualization/cardBoardContext";
 import "./desk.css";
@@ -26,17 +27,23 @@ function isBoard(id: string) {
   return boardTabs.some(([value]) => value === id);
 }
 
-function CardEnrichmentBar({ unit }: { unit: CurriculumUnit }) {
-  const card = useCardEnrichment(unit);
+function CardEnrichmentBar({ unit, hasDrawing }: { unit: CurriculumUnit; hasDrawing: boolean }) {
+  const card = useCardEnrichment(unit, hasDrawing);
+  if (unit.method && !card.configured) return null;
   return <div className="desk-enrichment" role="group" aria-label="本卡精配">
     <label><input type="checkbox" checked={card.autoEnrich}
       onChange={event => card.toggle(event.target.checked)} />翻到卡片自动精配</label>
     {card.complete ? <span role="status">✓ 本卡证明 · 练习 · 配图已配齐</span> :
-      <button type="button" className="btn" disabled={!!card.busy || !card.configured}
+      <button type="button" className="btn" disabled={card.disabled || !card.configured}
         onClick={card.generate}>一键精配本卡</button>}
-    {card.busy && <span role="status">{card.busy === "automatic" ?
-      "正在为本卡自动补齐证明、练习与配图…" : "正在精配本卡…"}</span>}
-    {!card.complete && !card.busy && card.error && <small role="alert">{card.error}</small>}
+    {card.busy && <span role="status">{card.progress}</span>}
+    {card.busy && <button type="button" className="btn" onClick={card.stop} disabled={card.stopping}>
+      {card.stopping ? "完成当前请求后停止" : "停止后续精配"}
+    </button>}
+    {!card.complete && !card.busy && card.error && <small role="alert">
+      {card.error} 可点击「一键精配本卡」重试缺失项。
+      <button className="text-button" type="button" onClick={card.dismiss}>关闭精配提示</button>
+    </small>}
   </div>;
 }
 
@@ -96,7 +103,7 @@ export function DeskWorkbench({ pane, initialBoard, navigate, renderPane, onActi
   onActivePane: (id: string) => void;
   onPanesChange: (panes: DeskPanes) => void;
 }) {
-  const { selectedConceptId, data, refreshLocal } = useAppData();
+  const { selectedConceptId, data } = useAppData();
   const unit = data.units.find(item => item.id === selectedConceptId);
   const boards = useCardBoards(selectedConceptId, unit);
   const associated = boards.edits.board ?? boards.visual?.board;
@@ -153,7 +160,7 @@ export function DeskWorkbench({ pane, initialBoard, navigate, renderPane, onActi
     setDesk((current) => current.active === id ? current : { ...current, active: id });
   }
   function showBoard(id: string) {
-    setDesk(current => ({ ...current, board: id, active: isBoard(current.active) ? id : current.active,
+    setDesk(current => ({ ...current, board: id, collapsed:false, active: isBoard(current.active) ? id : current.active,
       visited: [...new Set([...current.visited, id])] }));
   }
   function selectPane(id: string) {
@@ -175,14 +182,20 @@ export function DeskWorkbench({ pane, initialBoard, navigate, renderPane, onActi
     return items.map(([id]) => <div key={id} id={`desk-pane-${id}`} role="tabpanel"
       aria-labelledby={`desk-tab-${id === "review" ? "exercises" : id}`} tabIndex={0}
       className="desk-panel" hidden={id !== selected}>
-      {desk.visited.includes(id) && <Suspense fallback={<p role="status">正在载入…</p>}>
-        {renderPane(id)}
-      </Suspense>}
+      {desk.visited.includes(id) && <WorkspaceBoundary scope={selectedConceptId}
+        title={isBoard(id) ? "黑板暂时无法显示" : "学习内容暂时无法显示"}>
+        <Suspense fallback={<p role="status">正在载入…</p>}>
+          {renderPane(id)}
+        </Suspense>
+      </WorkspaceBoundary>}
     </div>);
   }
   const boardFocused = isBoard(desk.active);
   return <section className="desk-workbench" aria-label="学习书桌" data-side={boardFocused ? "board" : "study"}
+    data-guided={!!unit?.textbookSource}
     data-board-collapsed={desk.collapsed}>
+    {unit?.textbookSource && <DeskGuide key={unit.id} id={unit.id} board={associated}
+      accept={boards.setDefault} selectPane={selectPane} study={desk.study}/>}
     <div className="desk-mobile-switch" role="group" aria-label="书桌视图">
       <button type="button" aria-pressed={!boardFocused} aria-controls="desk-study"
         onClick={() => selectPane(desk.study)}><BookOpen size={15} />学习内容</button>
@@ -199,7 +212,7 @@ export function DeskWorkbench({ pane, initialBoard, navigate, renderPane, onActi
               aria-controls="desk-board" aria-expanded={false} onClick={toggleBoard}>
               <PanelRightOpen size={15} />展开黑板</button>}
           </div>
-          {unit?.textbookSource && <CardEnrichmentBar key={unit.id} unit={unit} />}
+          {unit?.textbookSource && <CardEnrichmentBar key={unit.id} unit={unit} hasDrawing={!!associated} />}
           <DeskTabs tabs={studyTabs} active={desk.study} select={selectPane} label="学习步骤" />
           {(desk.study === "exercises" || desk.study === "review") &&
             <div className="desk-practice-switch" role="group" aria-label="练习与复盘">
@@ -225,18 +238,8 @@ export function DeskWorkbench({ pane, initialBoard, navigate, renderPane, onActi
               onClick={() => { boards.reset(); selectPane(boards.visual!.board); }}>重置为本卡默认配图</button>}
             {boards.visual?.summary && desk.board === boards.visual.board && !boards.edits[sceneField[boards.visual.board]] &&
               <small className="desk-visual-summary"><MathText>{boards.visual.summary}</MathText></small>}
-            {!boards.visual && unit.textbookSource && <>
-              <span>当前卡片尚未绑定专属图像</span>
-              <CardGenerationButton label="AI 生成本卡配套图像" generate={async () => {
-                const result = await generateCardVisual(unit.id);
-                const visual = cardVisualSchema.parse(result.visual);
-                if (selectedId.current === unit.id) {
-                  boards.setDefault(visual);
-                  selectPane(visual.board);
-                }
-                await refreshLocal();
-              }}/>
-            </>}
+            {!associated && unit.textbookSource && desk.board !== "pdf" &&
+              <span>黑板示例 · 当前卡片尚未绑定专属图像</span>}
             {boards.storageError && <small role="alert">{boards.storageError}</small>}
           </div>}
         </div>

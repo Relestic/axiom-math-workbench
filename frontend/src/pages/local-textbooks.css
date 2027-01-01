@@ -2,6 +2,43 @@
 .textbook-shelf h1 { margin: 0 0 15px; font-size: var(--font-xl); }
 .textbook-shelf .upload-zone { min-height: 125px; }
 .textbook-shelf .upload-zone:hover { background: var(--accent-soft); }
+.shelf-upload .upload-zone { gap: 8px; padding: 20px; color: var(--primary); }
+.shelf-upload .upload-zone[data-dragging="true"] { background: var(--accent-soft); border-color: var(--primary); }
+.shelf-upload-notice, .reader-switch, .shelf-card-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.shelf-upload-notice, .shelf-progress { margin: 10px 0 0; color: var(--teal); font-size: 13px; overflow-wrap: anywhere; }
+.shelf-upload-notice:has(button) { color: var(--text-secondary); }
+.shelf-actions .text-button { display: inline-flex; align-items: center; gap: 5px; }
+.shelf-extract h3 { margin: 14px 0 0; font-size: 15px; }
+.shelf-extract .shelf-actions { margin-top: 12px; }
+.shelf-extract .shelf-explain { margin: 8px 0 0; color: var(--muted); line-height: 1.6; font-size: 12px; }
+.shelf-extract .shelf-scan-note { color: var(--text-secondary); margin: 9px 0; }
+.shelf-card-picker, .shelf-manual { margin-top: 14px; border-radius: 10px; background: var(--surface-muted); padding: 14px; }
+.shelf-card-picker > div:first-child { flex: 1 1 250px; min-width: 0; }
+.shelf-card-picker p { margin: 7px 0 0; color: var(--text-secondary); overflow-wrap: anywhere; line-height: 1.65; }
+.shelf-open-card { display: grid; gap: 6px; text-align: center; }
+.shelf-open-card small, .shelf-manual small { font-size: 12px; color: var(--muted); }
+.shelf-manual label, .shelf-card-picker label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
+.shelf-manual textarea, .shelf-card-picker select {
+  width: 100%; min-width: 0; padding: 9px;
+  background: var(--surface); border: 1px solid var(--border-strong); color: var(--text);
+  font-size: 13px; font-weight: 400; border-radius: 8px; resize: vertical;
+}
+.reader-switch, .reader-switch a { font-size: 12px; color: var(--text-secondary); }
+.reader-switch a { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); margin-left: auto; }
+.reader-page-image { width: 100%; height: auto; flex: none; border-radius: 8px; }
+@media (max-width: 560px) {
+  .shelf-open-card { width: 100%; }
+  .shelf-card-picker, .shelf-manual { padding: 10px; }
+  .shelf-book-heading > div:first-child { width: 100%; }
+  .shelf-book .btn { font-size: 12px; padding: 8px 10px; }
+  .shelf-inline label { min-width: 0; font-size: 13px; }
+}
 .shelf-book { margin-top: 16px; }
 .shelf-book-heading, .shelf-book-heading > div, .shelf-actions, .shelf-inline,
 .reader-tools, .reader-tools form {

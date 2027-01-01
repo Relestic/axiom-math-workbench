@@ -8,6 +8,7 @@ export type LocalBook = {
   pages: { page: number; char_count: number; needs_ocr: boolean }[];
 };
 export type CurriculumUnit = {
+  method?: "local" | "manual";
   visual?: CardVisual;
   id: string;
   title: string;

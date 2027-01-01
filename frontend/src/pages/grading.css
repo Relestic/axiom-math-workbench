@@ -140,3 +140,7 @@
 .attempt-insights { margin: 14px 0; padding: 12px 0; border-top: 1px solid var(--border); }
 .attempt-insights .button-row { flex-wrap: wrap; }
 .attempt-insights li { margin-bottom: 8px; }
+.grading-self { display:grid; gap:12px; margin-top:12px; font-size:13px; }
+.grading-self summary { cursor:pointer; color:var(--primary); }
+.grading-self li { line-height:1.65; }
+.grading-self .btn { font-size:12px; }

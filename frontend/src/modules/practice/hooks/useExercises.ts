@@ -21,6 +21,7 @@ import {
 } from "../api";
 
 type AttemptInput = {
+  signal?: AbortSignal;
   exerciseId: string;
   idempotencyKey?: string;
   answer: string;
@@ -69,6 +70,8 @@ export function useExercises(source: DataSource, catalog: LocalCatalog, localAva
         if (source === "server") {
           const attempt = mapAttempt(
             await submitAttemptTyped({
+              idempotencyKey: input.idempotencyKey,
+              signal: input.signal,
               exerciseId: input.exerciseId,
               answer: input.answer,
               hintsUsed: input.hintsUsed,
@@ -90,7 +93,7 @@ export function useExercises(source: DataSource, catalog: LocalCatalog, localAva
           return attempt;
         } catch (cause) {
           const missingLocalServer = cause instanceof TypeError || (cause instanceof ApiError && [404,405].includes(cause.status));
-          if (localAvailable || !missingLocalServer) throw cause;
+          if (localAvailable || !missingLocalServer || catalog.exercises.some(item => item.id === input.exerciseId)) throw cause;
         }
 
         const exercise = exercises.find((item) => item.id === input.exerciseId);
@@ -149,7 +152,7 @@ export function useExercises(source: DataSource, catalog: LocalCatalog, localAva
           .filter(Boolean);
       },
     }),
-    [exercises, offline.write, source, localAvailable, acceptLocalAttempt, catalog.attempts],
+    [exercises, offline.write, source, localAvailable, acceptLocalAttempt, catalog.attempts, catalog.exercises],
   );
 
   return {

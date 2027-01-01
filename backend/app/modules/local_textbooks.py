@@ -7,26 +7,58 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator
-from sqlalchemy import select
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
+from sqlalchemy import delete, select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..adapters.files import store_pdf
-from ..adapters.image_input import MAX_IMAGES, MAX_IMAGE_URL_LENGTH, decode_image_url
+from ..adapters.image_input import MAX_IMAGE_URL_LENGTH, MAX_IMAGES, decode_image_url
 from ..adapters.llm import chat, use_local_ai
 from ..adapters.pdf import page_data
 from ..errors import ApiError
-from ..models import Asset, Attempt, Chapter, Concept, Exercise, Job, Proof, Textbook
+from ..models import (
+    Asset,
+    Attempt,
+    Chapter,
+    Concept,
+    Exercise,
+    IdempotencyRecord,
+    Job,
+    Proof,
+    Textbook,
+)
 from ..serializers import exercise_out
+from . import card_visuals, reading_material
 from .exercise_service import remove_textbook_exercises
-from . import card_visuals
 
 
 class PageRange(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     page_start: int = Field(ge=1)
     page_end: int = Field(ge=1)
+
+
+class AnalysisRequest(PageRange):
+    mode: Literal["ai", "local", "manual"] = "ai"
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3000)] | None = None
+
+    @model_validator(mode="after")
+    def manual_page(self):
+        if self.mode == "manual":
+            if not self.text or self.page_start != self.page_end:
+                raise ValueError("请为单页提供手动摘录。")
+        elif self.text is not None:
+            raise ValueError("只有手动摘录需要输入文字。")
+        return self
 
 
 class OCRImage(BaseModel):
@@ -256,6 +288,7 @@ def card_summary(concept, book_id, book_card_ids, visual=None):
                                   if isinstance(ref, str) and ref != concept.id and ref in book_card_ids)
     return {
         "id": concept.id,
+        **({"method": concept.kind} if concept.kind in {"local", "manual"} else {}),
         "title": concept.name,
         "definition": concept.definition,
         "conditions": concept.conditions,
@@ -341,11 +374,15 @@ def generate_card_proof(session, user, card_id):
     return {"card_id": card_id, **proof_summary(proof)}
 
 
-def generate_card_visual(session, user, card_id):
+def generate_card_visual(session, user, card_id, *, mode="ai", preview=False):
     concept, _ = lookup_card(session, user, card_id)
-    use_local_ai()
-    material = card_material(concept, None)
-    visual = card_visuals.generate_visual(session, user, material)
+    if mode == "local":
+        visual = reading_material.reading_visual(concept)
+    else:
+        use_local_ai()
+        visual = card_visuals.generate_visual(session, user, card_material(concept, None))
+    if preview:
+        return visual
     # The adapter has flushed the model call, acquiring SQLite's write lock.
     # Recheck ownership after the network wait and before attaching the preset.
     lookup_card(session, user, card_id)
@@ -382,6 +419,10 @@ def bootstrap(session, user):
 
 def remove_book(session, book, asset):
     remove_textbook_exercises(session, book.id)
+    session.execute(delete(IdempotencyRecord).where(
+        IdempotencyRecord.user_id == asset.owner_id,
+        IdempotencyRecord.endpoint == _analysis_endpoint(book.id),
+    ))
     # Chapter.concepts uses SET NULL for shared curricula; these private generated cards belong to this book.
     for chapter in book.chapters:
         card_visuals.remove_presets(session, asset.owner_id, [card.id for card in chapter.concepts])
@@ -405,11 +446,75 @@ def remove_book(session, book, asset):
     return None if shared_path else path
 
 
-def extract_cards(session, user, book, selection):
+def selected_pages(book, selection: PageRange):
     start, end = selection.page_start, selection.page_end
     if end < start or end > book.page_count or end - start + 1 > 15:
         raise ApiError("unprocessable", "请选择教材内连续的 1 至 15 页")
-    selected = book.parse_meta["pages"][start - 1 : end]
+    return book.parse_meta["pages"][start - 1 : end]
+
+
+def extract_reading_cards(session, user, book, selection: AnalysisRequest):
+    """Reuse matching excerpts on retries. Manual notes never alter OCR or the PDF."""
+    pages = selected_pages(book, selection)
+    existing = session.scalars(
+        published_cards(user, [book.id]).with_only_columns(Concept)
+        .where(Concept.kind == selection.mode, Concept.page_start.between(selection.page_start, selection.page_end))
+    )
+    saved = {(card.page_start, card.definition): card for card in existing}
+    cards, skipped = [], []
+    for page in pages:
+        number = page["page"]
+        if selection.mode == "local" and (page["needs_ocr"] or not page["char_count"]):
+            skipped.append(number)
+            continue
+        quote = reading_material.excerpt(selection.text or page["text"], number)
+        concept = saved.get((number, quote.definition))
+        if concept is None:
+            card = ExtractedCard(
+                title=quote.title, definition=quote.definition, formula=quote.formula,
+                page_start=number, page_end=number,
+            )
+            concept = publish_card(session, user, book.chapters[0], card, [], kind=selection.mode)
+        cards.append(card_summary(concept, book.id, set()))
+    return {"cards": cards, "skipped_pages": skipped}
+
+
+def _analysis_endpoint(book_id):
+    return f"textbooks/{book_id}/extract-cards"
+
+
+def analyze_batch(session, user, book, selection: AnalysisRequest, key: str):
+    """Retry a lost response without billing the learner or duplicating cards."""
+    if not key:
+        return extract_cards(session, user, book, selection)
+
+    endpoint = _analysis_endpoint(book.id)
+    fingerprint = hashlib.sha256(selection.model_dump_json().encode()).hexdigest()
+    saved = session.scalar(select(IdempotencyRecord).filter_by(user_id=user.id, endpoint=endpoint, key=key))
+    if saved:
+        if saved.request_hash != fingerprint:
+            raise ApiError("conflict", "重试的页码与上次不一致，请重新开始分析")
+        ids = saved.response_body["card_ids"]
+        if not ids:
+            return []
+        cards = published_cards(user, [book.id]).with_only_columns(Concept)
+        by_id = {card.id: card for card in session.scalars(cards.where(Concept.id.in_(ids)))}
+        if len(ids) != len(by_id):
+            raise ApiError("conflict", "原卡片已更改，请刷新书架后重新分析")
+        book_ids = set(session.scalars(cards.with_only_columns(Concept.id)))
+        return [card_summary(by_id[card_id], book.id, book_ids) for card_id in ids]
+
+    result = extract_cards(session, user, book, selection)
+    # Commit identifiers in the cards' transaction, without copying textbook text.
+    session.add(IdempotencyRecord(
+        user_id=user.id, endpoint=endpoint, key=key, request_hash=fingerprint,
+        response_status=201, response_body={"card_ids": [card["id"] for card in result]},
+    ))
+    return result
+
+
+def extract_cards(session, user, book, selection):
+    selected = selected_pages(book, selection)
     scanned = [str(page["page"]) for page in selected if page["needs_ocr"]]
     if scanned:
         raise ApiError(
@@ -485,38 +590,30 @@ def extract_cards(session, user, book, selection):
             matches = ids_by_title[normalize_title(title)]
             if len(matches) == 1 and matches[0] is not None:
                 prerequisites.append(matches[0])
-        concept = Concept(
-            chapter_id=chapter.id,
-            name=card.title,
-            short_name=card.title[:80],
-            scope="local_textbook",
-            summary=card.theorem,
-            definition=card.definition,
-            formula=card.formula,
-            conditions=card.conditions,
-            prerequisites=prerequisites,
-            created_by_id=user.id,
-            page_start=card.page_start,
-            page_end=card.page_end,
-            status="published",
-            review_status="auto_checked",
-            data_origin="user",
-        )
-        if card.proof:
-            concept.proofs.append(Proof(
-                title=card.title,
-                idea=card.theorem,
-                source_page=card.page_start,
-                steps=[
-                    {"n": n, "text": line, "uses": [], "conditions": []}
-                    for n, line in enumerate(card.proof, 1)
-                ],
-                status="published",
-                review_status="auto_checked",
-            ))
-        session.add(concept)
-        session.flush()
+        concept = publish_card(session, user, chapter, card, prerequisites)
         ids_by_title[normalize_title(card.title)].append(concept.id)
         book_ids.add(concept.id)
         result.append(concept)
     return [card_summary(concept, book.id, book_ids) for concept in result]
+
+
+def publish_card(session, user, chapter, card: ExtractedCard, prerequisites, *, kind="definition"):
+    concept = Concept(
+        chapter_id=chapter.id, name=card.title, short_name=card.title[:80], kind=kind,
+        scope="local_textbook", summary=card.theorem, definition=card.definition, formula=card.formula,
+        conditions=card.conditions, prerequisites=prerequisites, created_by_id=user.id,
+        page_start=card.page_start, page_end=card.page_end, status="published",
+        review_status="auto_checked", data_origin="user",
+    )
+    if card.proof:
+        concept.proofs.append(Proof(
+            title=card.title, idea=card.theorem, source_page=card.page_start,
+            steps=[
+                {"n": n, "text": line, "uses": [], "conditions": []}
+                for n, line in enumerate(card.proof, 1)
+            ],
+            status="published", review_status="auto_checked",
+        ))
+    session.add(concept)
+    session.flush()
+    return concept

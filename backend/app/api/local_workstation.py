@@ -1,22 +1,29 @@
 """Loopback-only routes for the default, signed-out workstation learner."""
 
+import json
 from pathlib import Path
 from threading import RLock
+from typing import Literal
 
 from flask import Blueprint, current_app, make_response, request, send_file
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ..adapters.files import read_pdf_upload
+from ..adapters.math import MathError
 from ..auth import client_ip
 from ..db import get_session
 from ..errors import ApiError, parse_json
 from ..models import Asset
+from ..modules import card_visuals
 from ..modules import local_accounts as accounts
 from ..modules import local_textbooks as shelf
-
-from ..modules.local_practice import CardExerciseRequest, generate_card_exercises, practice_attempts
+from ..modules.generation import generation_lock
+from ..modules.local_practice import (
+    CardExerciseRequest,
+    generate_card_exercises,
+    practice_attempts,
+)
 from .local_only import local_learner, require_local
 from .local_practice import bp as practice_bp
 from .utils import limit
@@ -112,12 +119,23 @@ def textbook_file(book_id):
 
 @bp.post("/textbooks/<book_id>/extract-cards")
 def generate_cards(book_id):
+    selection = parse_json(shelf.AnalysisRequest)
     session = get_session()
     user = local_learner(session)
-    book, _ = shelf.owned_book(session, user, book_id)
-    cards = shelf.extract_cards(session, user, book, parse_json(shelf.PageRange))
-    session.commit()
-    return {"cards": cards}, 201
+    if selection.mode != "ai":
+        with _shelf_write:
+            book, _ = shelf.owned_book(session, user, book_id)
+            result = shelf.extract_reading_cards(session, user, book, selection)
+            session.commit()
+            return result, 201
+    key = request.headers.get("Idempotency-Key", "").strip()
+    if len(key) > 120:
+        raise ApiError("unprocessable", "重试标识过长，请重新开始分析")
+    with generation_lock((user.id, book_id, key)):
+        book, _ = shelf.owned_book(session, user, book_id)
+        cards = shelf.analyze_batch(session, user, book, selection, key)
+        session.commit()
+        return {"cards": cards}, 201
 
 
 @bp.post("/textbooks/<book_id>/ocr-pages")
@@ -138,7 +156,6 @@ def card_exercises(card_id):
     session = get_session()
     options = parse_json(CardExerciseRequest) if request.get_data() else CardExerciseRequest()
     exercises = generate_card_exercises(session, local_learner(session), card_id, options)
-    session.commit()
     return {"exercises": exercises}, 201
 
 
@@ -150,11 +167,41 @@ def card_proof(card_id):
     return result, 200
 
 
+class VisualRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    mode: Literal["ai", "local"] = "ai"
+    preview: bool = False
+
+
+class VisualCommit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    visual: dict
+
+
 @bp.post("/cards/<card_id>/visual")
 def card_visual(card_id):
     session = get_session()
-    visual = shelf.generate_card_visual(session, local_learner(session), card_id)
+    options = parse_json(VisualRequest) if request.get_data() else VisualRequest()
+    visual = shelf.generate_card_visual(session, local_learner(session), card_id, **options.model_dump())
     session.commit()
+    return {"card_id": card_id, "visual": visual, **({"preview": True} if options.preview else {})}
+
+
+@bp.put("/cards/<card_id>/visual")
+def commit_visual(card_id):
+    """The client only commits a validated preview it still wants to display."""
+    session = get_session()
+    user = local_learner(session)
+    shelf.lookup_card(session, user, card_id)
+    payload = parse_json(VisualCommit)
+    try:
+        visual = card_visuals.parse_visual(json.dumps(payload.visual))
+    except (ValueError, MathError, ArithmeticError) as exc:
+        raise ApiError("unprocessable", "这张配图未通过校验，已保留原图。") from exc
+    with _shelf_write:
+        shelf.lookup_card(session, user, card_id)
+        card_visuals.save_preset(session, user.id, card_id, visual)
+        session.commit()
     return {"card_id": card_id, "visual": visual}
 
 

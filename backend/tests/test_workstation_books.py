@@ -517,6 +517,27 @@ def test_exercise_generation_and_delete_after_attempt(local, card_model, second_
     assert local.post(ROOT + "/attempts", json={"exercise_id": first["code"], "answer_text": "2"}).status_code == 404
 
 
+def test_card_question_with_validated_reference_can_be_checked_even_if_ai_goes_offline(local, card_model):
+    book = upload(local).json
+    card = extract_one(local, book["id"], card_model, [])
+    url = f"{ROOT}/cards/{card}/exercises"
+    reply, _ = card_model
+    reference = {"kind": "expression", "expected": "2"}
+    for invalid in [
+        {"exercise_type": "proof", "answer_check": reference},
+        {"answer_check": {"kind": "expression", "expected": "invalid(x)"}},
+    ]:
+        reply["exercises"] = [{**EXERCISE, **invalid}]
+        assert local.post(url).status_code == 502
+    reply["exercises"] = [{**EXERCISE, "answer_check": reference}]
+    response = local.post(url)
+    assert response.status_code == 201, response.json
+    exercise, = response.json["exercises"]
+    local.delete("/api/v1/ai/key")
+    result = local.post(ROOT + "/attempts", json={"exercise_id": exercise["code"], "answer_text": "2"})
+    assert result.json["feedback"]["correct"] is True
+
+
 def test_card_exercises_validation_owner_and_quota(local, app, monkeypatch, card_model):
     reply, prompts = card_model
     url = ROOT + "/cards/derivative/exercises"

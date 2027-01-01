@@ -12,12 +12,13 @@ export {
 
 
 import { apiFetch } from "../../lib/api";
+import { withDeadline } from "../../lib/operation";
 import type { AttemptDto, ExerciseDto } from "../../domain/dto";
 
 export function submitLocalAttempt(input: {
-  exerciseId:string; answer:string; hintsUsed:number; solutionViewed:boolean; idempotencyKey?:string;
+  exerciseId:string; answer:string; hintsUsed:number; solutionViewed:boolean; idempotencyKey?:string; signal?:AbortSignal;
 }) {
-  return apiFetch<AttemptDto>("/api/v1/local/attempts", {method:"POST", body:JSON.stringify({
+  return apiFetch<AttemptDto>("/api/v1/local/attempts", {method:"POST", signal:withDeadline(input.signal, 180_000), body:JSON.stringify({
     exercise_id:input.exerciseId, answer_text:input.answer, hints_used:input.hintsUsed,
     solution_viewed:input.solutionViewed, idempotency_key:input.idempotencyKey || crypto.randomUUID(),
   })},{auth:false});
@@ -25,12 +26,13 @@ export function submitLocalAttempt(input: {
 
 export function rateLocalAttempt(id:string, rating:string) {
   return apiFetch<AttemptDto>("/api/v1/local/attempts/" + encodeURIComponent(id) + "/self-rating", {
-    method:"PATCH",body:JSON.stringify({self_rating:rating}),
+    method:"PATCH",signal:AbortSignal.timeout(20_000),body:JSON.stringify({self_rating:rating}),
   },{auth:false});
 }
 
-export function generateLocalVariant(attemptId:string, focus?:string) {
+export function generateLocalVariant(attemptId:string, focus?:string, signal?:AbortSignal) {
   return apiFetch<ExerciseDto>("/api/v1/local/exercises/variant", {method:"POST",
+    signal:withDeadline(signal, 180_000),
     body:JSON.stringify({attempt_id:attemptId, error_focus:focus || undefined}),
   },{auth:false});
 }

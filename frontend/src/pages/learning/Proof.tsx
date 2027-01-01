@@ -76,9 +76,11 @@ function ProofSteps({ onNavigate, onSaveNote, notify, onReadSource }: SourceProp
       return true;
     },
   });
-  const generateButton = unit.textbookSource && <CardGenerationButton label="AI 生成分步推导思路" generate={async () => {
-    await generateCardProof(unit.id);
-    await refreshLocal();
+  const generateButton = unit.textbookSource && <CardGenerationButton cardId={unit.id} label="AI 生成分步推导思路" generate={async signal => {
+    await generateCardProof(unit.id, undefined, signal);
+    signal.throwIfAborted();
+    await refreshLocal().catch(() => undefined);
+    signal.throwIfAborted();
     setStep(0);
     setChecked([]);
   }} />;
@@ -93,7 +95,7 @@ function ProofSteps({ onNavigate, onSaveNote, notify, onReadSource }: SourceProp
   return (
     <div className="learning-page proof-page">
       <Heading
-        step="第 2 步 / 共 3 步"
+        step={unit.textbookSource ? "推导与理解" : "第 2 步 / 共 3 步"}
         title="证明思路 · 让直觉成为论证"
         description="把每一步为什么成立、条件用在哪里，写成可以检查的数学语言。"
       >{generateButton}</Heading>

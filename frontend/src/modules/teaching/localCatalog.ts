@@ -11,6 +11,7 @@ const book = z.object({
   pages:z.array(z.object({page, char_count:z.number().int().nonnegative(), needs_ocr:z.boolean()})),
 });
 const card = z.object({
+  method:z.enum(["local", "manual"]).optional(),
   visual:cardVisualSchema.nullish().catch(undefined),
   id:z.string(), title:z.string(), definition:z.string(), formula:z.string().default(""),
   conditions:strings, theorem:z.string(), proof:strings, textbook_id:z.string(), page_start:page, page_end:page,
@@ -38,6 +39,7 @@ export function mapLocalCatalog(input: unknown): LocalCatalog {
   const data = catalog.parse(input);
   const titles = new Map(data.textbooks.map(item => [item.id,item.title]));
   const units = data.cards.map((item): CurriculumUnit => ({
+    method: item.method,
     id:item.id, title:item.title, short:item.title, chapter:titles.get(item.textbook_id) || "本地教材",
     definition:item.definition, formula:item.formula, conditions:item.conditions, proof:item.proof,
     prerequisites:item.prerequisites, proofSteps:item.proof_steps, proofStatus:item.proof_status,

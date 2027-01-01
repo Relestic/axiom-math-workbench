@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from ..adapters.math import MathError, check_answer
+from ..adapters.math import check_answer
 from ..constants import EXERCISE_SKILLS, skill_bucket
 from ..errors import ApiError
 from ..models import (
@@ -27,6 +27,7 @@ from ..models import (
 from ..schemas.learning import ExerciseListQuery
 from ..seed.exercises import build_variant
 from ..serializers import attempt_out, exercise_out
+from .reading_material import grade_recall
 
 DELIVERABLE_REVIEW = ("reviewed", "auto_checked")
 SKILLS = ["定义理解", "条件辨析", "独立证明", "反例构造", "综合迁移"]
@@ -624,7 +625,8 @@ def _extract_answer_candidates(text: str) -> list[str]:
     extracted: list[str] = []
     for candidate in candidates:
         candidate = candidate.strip()
-        candidate = re.sub(r"^\(?\d+\)?[.、)]\s*", "", candidate)
+        # A decimal point belongs to the answer. Only strip list numbering.
+        candidate = re.sub(r"^(?:\d+[.)]|\(\d+\))\s+(?=\S)|^\d+、\s*(?=\S)", "", candidate)
         # Drop prose before a final formula, then keep only the formula-shaped
         # prefix. This handles "最后得到 x*exp(2*x)" and "答案是 exp(2*x)".
         candidate = re.sub(r"^[\u4e00-\u9fff\s：:，,]+", "", candidate)
@@ -645,6 +647,10 @@ def _symbolic_feedback(
     base_kind = str(check_spec.get("kind", "expression"))
     accepted = None
     failure = None
+    # The guided editor explicitly asks for the final value on the last line.
+    # An intermediate result equal to the answer cannot override a later error.
+    if exercise.source == "textbook-exercise":
+        answer = answer.strip().splitlines()[-1] if answer.strip() else ""
     for candidate in _extract_answer_candidates(answer):
         modes = [base_kind]
         # integrate exercises may ask for F(x) or F'(x); accept both.
@@ -821,17 +827,13 @@ def build_feedback(
 
     text = answer.strip()
     check_spec = exercise.answer_check or {}
+    if check_spec.get("kind") == "source_text" and exercise.exercise_type == "recall":
+        return grade_recall(text, check_spec["expected"])
     if check_spec and check_spec.get("expected"):
         return _symbolic_feedback(exercise, text, assistance, check_spec)
     if exercise.source == "textbook-exercise" and exercise.exercise_type == "calculation":
         return {"status": "needs_review", "needs_review": True, "score": None, "correct": None,
                 "summary": "已保存计算过程，请对照本题参考解答与自查要点复核最终结果。"}
-    if exercise.topic_id in PROOF_RUBRICS or exercise.exercise_type in {
-        "proof",
-        "proof_completion",
-        "condition_variant",
-    }:
-        return _rubric_feedback(exercise, text, assistance)
     return _rubric_feedback(exercise, text, assistance)
 
 

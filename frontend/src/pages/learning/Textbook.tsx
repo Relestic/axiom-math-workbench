@@ -41,7 +41,7 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
       <header className="local-card-header">
         <div className="local-card-topbar">
           <span className="badge purple">{book?.title || "本地教材"}</span>
-          <span className="local-card-kicker">学习卡片</span>
+          <span className="local-card-kicker">{unit.method === "manual" ? "手动摘录" : unit.method === "local" ? "本地摘录" : "学习卡片"}</span>
           <div className="local-card-source">
             <SourcePageButton source={source} read={onReadSource} />
           </div>
@@ -55,8 +55,8 @@ export function Textbook({ onNavigate, onSaveNote, notify, onReadSource }: Sourc
 
       <section className="local-section local-definition-box">
         <div className="section-title">
-          <span className="badge purple">概念</span>
-          <h3>定义</h3>
+          <span className="badge purple">{unit.method ? "原文" : "概念"}</span>
+          <h3>{unit.method ? "教材摘录" : "定义"}</h3>
         </div>
         <div className="local-prose"><MathText>{unit.definition}</MathText></div>
       </section>

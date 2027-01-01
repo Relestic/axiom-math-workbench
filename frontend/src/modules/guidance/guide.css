@@ -1,0 +1,417 @@
+.study-home {
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 26px;
+  padding: clamp(18px, 2.2vw, 30px);
+  background: radial-gradient(ellipse at 97% 0%, var(--accent-soft), transparent 56%), var(--surface);
+  border: 1px solid var(--accent-border);
+}
+.study-home-head,
+.study-guide-detail,
+.study-home-actions,
+.study-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.study-home-head,
+.study-guide-detail {
+  justify-content: space-between;
+}
+.study-home-head > div:first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.study-home h2 {
+  margin: 10px 0 6px;
+  font-size: clamp(20px, 1.7vw, 25px);
+}
+.study-home p,
+.study-guide-detail p {
+  font-size: 13px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+.study-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+.study-kicker svg {
+  flex: none;
+}
+.study-kicker span {
+  flex: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 400;
+}
+.study-home-actions .btn {
+  padding-inline: 20px;
+  min-height: 43px;
+  font-size: 14px;
+}
+.study-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  container-type: inline-size;
+  color: var(--muted);
+}
+.study-home .study-steps {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.study-steps button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.study-steps button::after {
+  content: "";
+  flex: 1;
+  min-width: 0;
+  margin-inline: 3px;
+  height: 1px;
+  background: var(--border-strong);
+}
+.study-steps button:last-child {
+  justify-content: end;
+}
+.study-steps button:last-child::after {
+  display: none;
+}
+.study-steps button:disabled {
+  opacity: 1;
+}
+.study-steps button:not(:disabled):hover {
+  color: var(--primary);
+}
+.study-steps button[data-done="true"] {
+  color: var(--teal);
+}
+.study-steps button[aria-current="step"]:not([data-done="true"]) {
+  color: var(--primary);
+}
+.study-marker {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--surface-muted);
+  border-radius: 50%;
+}
+[data-done="true"] .study-marker {
+  background: var(--teal-soft);
+}
+[aria-current="step"]:not([data-done="true"]) .study-marker {
+  background: var(--primary-solid);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  color: white;
+}
+.study-step-copy {
+  display: grid;
+  text-align: left;
+  gap: 2px;
+  white-space: nowrap;
+}
+.study-step-copy small {
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.study-compact {
+  border-radius: 14px;
+  padding: 13px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.study-compact .study-step-copy small {
+  display: none;
+}
+.study-compact .study-marker {
+  width: 29px;
+  height: 29px;
+}
+.study-guide-detail {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 10px;
+  gap: 8px 14px;
+}
+.study-guide-detail > div:first-child {
+  flex: 1 1 215px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.study-guide-detail .btn {
+  min-height: 32px;
+  padding: 6px 10px;
+}
+.study-guide-detail strong {
+  font-size: 14px;
+}
+.study-guide-detail > p {
+  line-height: 1.5;
+}
+.study-controls {
+  gap: 6px;
+  max-width: 100%;
+}
+.study-complete {
+  color: var(--teal);
+}
+.study-source {
+  color: var(--muted);
+  font-size: 12px;
+}
+@container (max-width: 640px) {
+  .study-steps button,
+  .study-steps button:last-child {
+    flex-direction: column;
+    justify-content: start;
+    gap: 7px;
+    padding: 0;
+    font-size: clamp(10px, 3.3cqi, 12px);
+  }
+  .study-steps button:not(:last-child)::after {
+    position: absolute;
+    top: 14px;
+    left: calc(50% + 19px);
+    right: calc(-50% + 19px);
+  }
+  .study-step-copy small {
+    display: none;
+  }
+  .study-steps .study-marker {
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (max-width: 760px) {
+  .study-home {
+    margin-bottom: 18px;
+    padding: 16px;
+  }
+  .study-home-actions {
+    width: 100%;
+  }
+  .study-home-actions .btn {
+    flex: 1;
+    min-height: 38px;
+  }
+  .study-home .study-steps {
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+  .study-compact {
+    padding: 12px 8px;
+    margin-bottom: 12px;
+  }
+  .study-guide-detail {
+    padding-inline: 4px;
+  }
+}
+@media (min-width: 1024px) {
+  .desk-workbench[data-guided="true"] {
+    display: flex;
+    flex-direction: column;
+    height: max(570px, calc(100dvh - 68px - clamp(28px, 4vw, 64px)));
+  }
+  .desk-workbench[data-guided="true"] .desk-columns {
+    height: auto;
+    flex: 1;
+    min-height: 390px;
+  }
+  .desk-workbench .study-compact {
+    margin-bottom: 12px;
+    padding-block: 10px;
+  }
+  .desk-workbench .study-guide-detail {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+}
+.study-controls [role="status"] {
+  font-size: 13px;
+  color: var(--muted);
+}
+.study-guide-detail .recovery {
+  margin-bottom: 0;
+}
+.question-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+.question-actions p,
+.exercise-empty p {
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.exercise-empty h2 {
+  font-size: 19px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.exercise-empty .text-button {
+  margin-top: 18px;
+}
+.exercise-picker .field-label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.exercise-picker select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.exercise-picker .btn {
+  min-height: 32px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.desk-panel .exercise-picker {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guided-exercise .exercise-main .section-title {
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.guided-exercise .section-title h3 {
+  overflow-wrap: anywhere;
+}
+.guided-exercise .exercise-question {
+  margin: 16px 0;
+  font-size: 17px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.guided-exercise .exercise-main textarea {
+  min-height: 105px;
+  padding: 12px;
+  line-height: 1.55;
+}
+.guided-exercise .answer-footer {
+  font-size: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.guided-exercise .grading-result {
+  scroll-margin: 10px;
+}
+.guided-exercise .grading-result:focus {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 2px;
+}
+.guided-exercise .exercise-disclosure {
+  margin-top: 15px;
+  padding-top: 15px;
+}
+.guided-exercise .exercise-disclosure .btn {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.guided-exercise .allowed-tools {
+  margin-bottom: 12px;
+}
+.guided-exercise .answer-label > span {
+  font-size: 11px;
+}
+
+/* On a split desk keep the plotted curve in view, ahead of secondary tools. */
+@container (max-width:760px) {
+  [data-guided="true"] .desk-panel .function-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  [data-guided="true"] .function-workspace > * {
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  [data-guided="true"] .desk-panel .function-workspace > .page-heading {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0 0 10px;
+  }
+  [data-guided="true"] .desk-panel .function-workspace > .page-heading .btn {
+    padding: 6px 9px;
+    min-height: 30px;
+    font-size: 12px;
+  }
+  [data-guided="true"] .desk-panel .function-workspace > .fw-modebar {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0 6px 10px 0;
+    gap: 4px;
+  }
+  [data-guided="true"] .desk-panel .fw-modebar > button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  [data-guided="true"] .desk-panel .fw-status {
+    order: 2;
+    margin: 12px 0;
+  }
+  [data-guided="true"] .desk-panel .fw-chart-card {
+    padding: 12px !important;
+  }
+  [data-guided="true"] .desk-panel .fw-chart-heading .badge {
+    display: none;
+  }
+  [data-guided="true"] .desk-panel .fw-chart-heading h2 {
+    margin: 0;
+  }
+  [data-guided="true"] .desk-panel .fw-chart-heading .btn {
+    min-height: 30px;
+    padding: 5px 8px;
+  }
+  [data-guided="true"] .desk-panel .fw-plot {
+    margin-top: 0;
+  }
+  [data-guided="true"] .desk-panel .fw-plot-canvas {
+    height: clamp(240px, calc(100dvh - 515px), 390px);
+  }
+  [data-guided="true"] .desk-panel .fw-chart-caption {
+    margin: 6px 0 0;
+  }
+}
+@container (max-width:460px) {
+  .desk-panel .exercise-picker .field-label {
+    width: 100%;
+  }
+  .desk-panel .exercise-picker select {
+    flex: 1;
+  }
+  [data-guided="true"] .desk-panel .fw-plot-canvas {
+    height: clamp(215px, 72cqi, 315px);
+  }
+}
