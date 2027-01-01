@@ -54,7 +54,7 @@ def test_complete_import_and_generate_again_in_desk(page, server):
     assert calls == ["extract"]
     shelf.get_by_role("button", name="查看学习卡片").click()
     expect(page.get_by_text("✓ 本卡证明 · 练习 · 配图已配齐")).to_be_visible()
-    assert calls == ["extract", "proof", "exercises", "visual"]
+    assert calls == ["extract", "proof", "visual", "exercises"]
     page.get_by_label("翻到卡片自动精配").uncheck()
     lecture = page.locator("#desk-pane-textbook")
     expect(lecture.locator(".local-formula-showcase .katex-display")).to_be_visible()

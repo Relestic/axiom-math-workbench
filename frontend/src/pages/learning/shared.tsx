@@ -1,5 +1,7 @@
 import { personal } from "../../data/personal";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { Recovery } from "../../components/Recovery";
+import { useCardGeneration } from "../../modules/teaching/useCardActivity";
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { useAppData } from "../../app/DataProvider";
 import { MathText } from "../../components/Math";
@@ -15,26 +17,18 @@ export type Props = {
 };
 export type SourceProps = Props & { onReadSource: (bookId: string, page: number) => void };
 
-export function CardGenerationButton({ label, generate }: { label: string; generate: () => Promise<void> }) {
+export function CardGenerationButton({ cardId, label, generate }: {
+  cardId:string; label: string; generate: (signal:AbortSignal) => Promise<void>;
+}) {
   const { status, available } = useAIConnection();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function run() {
-    setBusy(true);
-    setError("");
-    try {
-      await generate();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "生成失败，请重试。");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const task = useCardGeneration(cardId);
+  const run = () => task.run(generate);
   return <div>
-    <button type="button" className="btn primary" disabled={busy || !status?.configured}
-      onClick={() => void run()}><Sparkles size={15} />{busy ? "正在生成…" : label}</button>
+    {task.busy ? <button type="button" className="btn" onClick={task.cancel}>停止等待推导</button> :
+      <button type="button" className="btn primary" disabled={task.disabled || !status?.configured}
+        onClick={run}><Sparkles size={15} />{label}</button>}
     {available !== null && !status?.configured && <p className="muted">{configureAIMessage}</p>}
-    {error && <p role="alert">{error}</p>}
+    {task.error && <Recovery title="推导未完成" message={task.error} retry={run} retryLabel="重试推导" dismiss={task.cancel}/>}
   </div>;
 }
 

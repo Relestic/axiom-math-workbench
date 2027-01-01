@@ -1,4 +1,7 @@
 import { WorkbenchShell, ThemeSwitch } from "./app/layout/WorkbenchShell";
+import { StudyGuideProvider } from "./modules/guidance/StudyGuide";
+import { Recovery } from "./components/Recovery";
+import { WorkspaceBoundary } from "./components/WorkspaceBoundary";
 import { NavRail } from "./app/layout/NavRail";
 import type { DeskPanes } from "./modules/companion/workspace";
 import { DeskWorkbench } from "./app/layout/DeskWorkbench";
@@ -245,6 +248,7 @@ export default function App() {
     ? remoteResults
     : localSearchResults;
   return (
+    <StudyGuideProvider navigate={navigate} desk={section === "desk"}>
     <WorkbenchShell desk={section === "desk" ? deskPanes : undefined} page={section === "desk" ? activePane : page} collapsed={railCollapsed} rail={<NavRail page={section} sidebar={sidebar} collapsed={railCollapsed}
       onToggle={() => setRailCollapsed(!railCollapsed)} closeMobile={() => setSidebar(false)} navigate={navigate} />}>
       <div className="main-shell">
@@ -339,12 +343,15 @@ export default function App() {
           </div>
         </header>
         <main className="page-content">
+          {app.localError && <Recovery title="教材和学习记录暂时无法刷新"
+            message={app.localError} retryLabel={app.localLoading ? "正在刷新…" : "重新加载书架"}
+            retry={() => { if (!app.localLoading) void app.refreshLocal().catch(() => undefined); }} />}
+          <WorkspaceBoundary scope={page} title="当前页面暂时无法显示">
           <Suspense fallback={<div className="page-loading">正在载入页面…</div>}>
           {page === "dashboard" && (
             <Dashboard
               name={name}
               onNavigate={navigate}
-              onUpload={() => navigate("books")}
             />
           )}
           {section === "desk" && <DeskWorkbench pane={page} initialBoard={openSourceWithStudy ? "pdf" : "explore"} navigate={navigate} onActivePane={setActivePane} onPanesChange={setDeskPanes} renderPane={id => {
@@ -364,7 +371,7 @@ export default function App() {
               aria-current={page === id ? "page" : undefined} onClick={()=>navigate(id)}>{label}</button>)}
           </nav>}
           {(page === "books" || activeBookBuilds > 0) && <div hidden={page !== "books"}>
-            <LocalTextbook read={readTextbook} openCard={(id) => {
+            <LocalTextbook visible={page === "books"} read={readTextbook} openCard={(id) => {
               app.selectConcept(id); navigate("textbook");
             }} onBuildChange={active => setActiveBookBuilds(count => count + (active ? 1 : -1))} />
           </div>}
@@ -400,6 +407,7 @@ export default function App() {
           )}
           {page === "bookmarks" && <Bookmarks onRead={readGraphUnit} notify={notify} />}
           </Suspense>
+          </WorkspaceBoundary>
         </main>
         <footer className="app-footer">
           Axiom 公理 <span>从图像直觉，走向严谨证明</span>
@@ -558,5 +566,6 @@ export default function App() {
         </div>
       )}
     </WorkbenchShell>
+    </StudyGuideProvider>
   );
 }

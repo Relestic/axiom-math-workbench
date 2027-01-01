@@ -25,6 +25,9 @@ for (const [section, children] of Object.entries(subpages)) {
 }
 routes.set("examples", "desk/textbook");
 routes.set("desk/examples", "desk/textbook");
+// Older bookmarks and study archives may still refer to the retired diagnostic.
+routes.set("diagnostic", "atlas/practice-map");
+routes.set("atlas/diagnostic", "atlas/practice-map");
 export const validRoutes = [...routes.keys()];
 export const normalizeRoute = (route: string) => routes.get(route);
 export function pageFromHash(current = window.location, stack = window.history, storage = window.localStorage): string {

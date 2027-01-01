@@ -1,27 +1,17 @@
 import { completed } from "./maps/studyPlan";
 import { personal } from "../data/personal";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { DashboardGuide } from "../modules/guidance/StudyGuide";
 import {
   ArrowRight,
-  BookOpen,
-  Check,
   ChevronRight,
   Clock3,
-  Download,
   Eye,
-  FileText,
   Flame,
   LayoutGrid,
   Network,
   Play,
-  Plus,
-  Search,
-  Sparkles,
-  StickyNote,
-  Trash2,
   TrendingUp,
-  Upload,
-  X,
 } from "lucide-react";
 import { Constellation } from "./Maps";
 import { useAppData } from "../app/DataProvider";
@@ -30,11 +20,9 @@ import { validRoutes } from "../navigation";
 export function Dashboard({
   name,
   onNavigate,
-  onUpload,
 }: {
   name: string;
   onNavigate: (p: string) => void;
-  onUpload: () => void;
 }) {
   const [compact, setCompact] = useState(false);
   const { data } = useAppData();
@@ -57,19 +45,16 @@ export function Dashboard({
       <div className="page-heading">
         <div>
           <h1>你好，{name}</h1>
-          <p>沿着当前进度继续探索。让每一次观察，都成为证明的起点。</p>
+          <p>今天想学哪一部分？从教材开始，或继续上次的学习。</p>
         </div>
         <div className="button-row">
-          <button className="btn" onClick={onUpload}>
-            <Upload size={16} />
-            上传教材
-          </button>
-          <button className="btn primary" onClick={() => onNavigate(resume)}>
+          <button className="btn" onClick={() => onNavigate(resume)}>
             <Play size={15} fill="currentColor" />
             继续上次学习
           </button>
         </div>
       </div>
+      {data.source === "offline" && <DashboardGuide />}
       <div className="section-heading">
         <div>
           <Eye size={17} />

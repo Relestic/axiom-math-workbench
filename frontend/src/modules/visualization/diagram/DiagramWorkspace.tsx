@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Recovery } from "../../../components/Recovery";
+import { withDeadline } from "../../../lib/operation";
+import { useOperation } from "../../../lib/useOperation";
 import { Undo2 } from "lucide-react";
 import { useWorkspaceEndpoint } from "../../../app/useWorkspaceEndpoint";
 import { apiFetch } from "../../../lib/api";
@@ -22,21 +25,17 @@ export default function DiagramWorkspace() {
   });
   const [history, setHistory] = useState<DiagramScene[]>([]);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  const [storageError, setStorageError] = useState("");
+  const request = useOperation();
   useEffect(() => {
-    try { localStorage.setItem(storageKey, JSON.stringify(scene)); }
-    catch { setError("浏览器无法保存图解。"); }
+    try { localStorage.setItem(storageKey, JSON.stringify(scene)); setStorageError(""); }
+    catch { setStorageError("浏览器无法保存图解。当前会话仍可使用。"); }
   }, [scene]);
 
   function display(next: DiagramScene) {
-    request.current?.abort();
-    setBusy(false);
+    request.cancel();
     setScene(next);
     card?.remember({board:"diagram", diagramScene:next});
-    setError("");
   }
   function commit(value: unknown) {
     const next = diagramSceneSchema.parse(value);
@@ -57,22 +56,19 @@ export default function DiagramWorkspace() {
     } }),
     command: actions => applyDiagramActions(scene, actions, commit),
   });
-  async function generate() {
-    const controller = new AbortController();
-    request.current?.abort();
-    request.current = controller;
-    setBusy(true);
-    setError("");
-    try {
+  function generate() {
+    if (!message.trim() || !status?.configured) return;
+    void request.run(async signal => {
       const result = await apiFetch<{scene: unknown}>("/api/v1/ai/local-diagram", {
-        method:"POST", body:JSON.stringify({message:message.trim()}), signal:controller.signal,
+        method:"POST", body:JSON.stringify({message:message.trim()}), signal:withDeadline(signal, 180_000),
       }, {auth:false});
-      if (!controller.signal.aborted) { commit(result.scene); setMessage(""); }
-    } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "生成图解失败");
-    } finally {
-      if (request.current === controller) { request.current = null; setBusy(false); }
-    }
+      const parsed = diagramSceneSchema.safeParse(result?.scene);
+      if (!parsed.success) throw new Error("返回的图解不完整或无法显示。");
+      return parsed.data;
+    }, next => {
+      commit(next);
+      setMessage("");
+    });
   }
   return <section className="diagram-workspace">
     <div className="diagram-toolbar"><span className="badge">概念教学示意图 · 非精确数值函数采样</span>
@@ -85,11 +81,16 @@ export default function DiagramWorkspace() {
     </div>
     <form className="diagram-prompt" onSubmit={e => { e.preventDefault(); void generate(); }}>
       <label htmlFor="diagram-message">用一句话描述图解</label>
-      <input id="diagram-message" value={message} onChange={e => setMessage(e.target.value)} maxLength={2000}
+      <input id="diagram-message" value={message} readOnly={request.busy}
+        onChange={e => {setMessage(e.target.value); request.setError("");}} maxLength={2000}
         placeholder="例如：画出割线与它平行的切线" required/>
-      <button className="btn primary" disabled={busy || !message.trim() || !status?.configured}>{busy ? "正在生成…" : "生成图解"}</button>
+      {request.busy ? <button type="button" className="btn" onClick={request.cancel}>取消生成</button>
+        : <button className="btn primary" disabled={!message.trim() || !status?.configured}>生成图解</button>}
+      {request.busy && <small role="status">正在创建图解，取消后将保留原图。</small>}
       {status && !status.configured && <small className="muted">{configureAIMessage}</small>}
     </form>
-    {error && <p role="alert">{error}</p>}
+    {request.error && <Recovery title="图解生成失败，已保留原图" message={request.error + " 也可以选用上方的本地图解预设。"}
+      retryLabel="重试图解" retry={generate} dismiss={request.cancel}/>}
+    {storageError && <small role="alert">{storageError}</small>}
   </section>;
 }

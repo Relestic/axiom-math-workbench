@@ -16,7 +16,9 @@ LEGACY = {
     "surface": "desk/surface",
     "knowledge-map": "atlas/knowledge-map",
     "practice-map": "atlas/practice-map",
-    "diagnostic": "atlas/diagnostic",
+    "diagnostic": "atlas/practice-map",
+    "atlas/diagnostic": "atlas/practice-map",
+    "bookmarks": "atlas/bookmarks",
     "notes": "shelf/notes",
 }
 
@@ -48,7 +50,9 @@ def test_four_primary_destinations(page, server):
 @pytest.mark.parametrize("old,destination", LEGACY.items(), ids=LEGACY)
 def test_old_hash_back_forward_and_cold_start(page, server, old, destination):
     # Back must skip the obsolete fragment. Forward must land directly on the new one.
-    before = "shelf/notes" if old == "diagnostic" else "atlas/diagnostic"
+    # The diagnostic page was replaced by study suggestions. Start history on a
+    # different, still-supported page so back/forward exercise a real navigation.
+    before = "shelf/notes" if destination != "shelf/notes" else "atlas/knowledge-map"
     page.goto(server.url + "/#" + before)
     expect_route(page, before)
     page.get_by_role("navigation", name="主导航").wait_for()

@@ -10,6 +10,8 @@ import {
   symbolicDerivative,
 } from "../lib/functionEngine";
 import { usePlotTheme } from "../styles/usePlotTheme";
+import { Recovery } from "../components/Recovery";
+import { StaticFunctionPlot } from "../modules/visualization/two-d/StaticFunctionPlot";
 export function analyze(scene: Scene) {
   const params = Object.fromEntries(
     scene.parameters.map((p) => [p.name, p.value]),
@@ -76,6 +78,8 @@ export default function FunctionPlot({
   const onPointRef = useRef(onPoint);
   onPointRef.current = onPoint;
   const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const renderer = useRef<typeof import("plotly.js-basic-dist-min").default | null>(null);
   const theme = usePlotTheme();
   const plot = useMemo(() => {
     const styles = getComputedStyle(document.documentElement);
@@ -86,6 +90,7 @@ export default function FunctionPlot({
     const palette = [purple, teal, color("--plot-rose"), amber];
     const a = analyze(scene);
     const traces: Data[] = [];
+    const curves: ReturnType<typeof sampleCurve>[] = [];
     const shapes: Partial<Plotly.Shape>[] = [];
     scene.curves
       .forEach((c) => {
@@ -95,6 +100,7 @@ export default function FunctionPlot({
           scene.xMax,
           scene.yMax - scene.yMin,
         );
+        curves.push(samples);
         traces.push({
           type: "scatter",
           mode: "lines",
@@ -271,7 +277,7 @@ export default function FunctionPlot({
       uirevision: `${scene.xMin},${scene.xMax},${scene.yMin},${scene.yMax}`,
       showlegend: scene.showLegend ?? true,
     };
-    return { traces, layout };
+    return { traces, layout, curves };
   }, [scene, theme]);
   useEffect(() => {
     let cancelled = false;
@@ -279,6 +285,7 @@ export default function FunctionPlot({
     import("plotly.js-basic-dist-min")
       .then(async ({ default: Plotly }) => {
         if (cancelled) return;
+        renderer.current = Plotly;
         await Plotly.react(target, plot.traces, plot.layout, {
           responsive: true,
           displaylogo: false,
@@ -313,33 +320,39 @@ export default function FunctionPlot({
         });
       })
       .catch(() => {
-        if (!cancelled) setError("绘图组件加载失败，请刷新页面");
+        if (!cancelled) setError("已切换到静态预览，仍可编辑函数。交互、缩放和辅助线暂不可用。");
       });
     return () => {
       cancelled = true;
     };
-  }, [plot]);
+  }, [plot, revision]);
   useEffect(() => {
     const el = element.current!;
     const resize = new ResizeObserver(([entry]) => {
       if (!entry.contentRect.width || !entry.contentRect.height) return;
-      import("plotly.js-basic-dist-min").then(({ default: p }) => {
-        if (el.isConnected && el.clientWidth && el.clientHeight && el.querySelector(".plot-container"))
-          void p.Plots.resize(el);
-      });
+      if (renderer.current && el.isConnected && el.querySelector(".plot-container")) {
+        void Promise.resolve(renderer.current.Plots.resize(el)).catch(() => {
+          // A tab can become hidden between ResizeObserver and Plotly's frame.
+        });
+      }
     });
     resize.observe(el);
     return () => {
       resize.disconnect();
-      import("plotly.js-basic-dist-min").then(({ default: p }) => {
-        if (!el.isConnected) p.purge(el);
-      });
+      renderer.current?.purge(el);
     };
   }, []);
   return (
     <div className="fw-plot" aria-label="自定义函数交互图像">
-      <div ref={element} className="fw-plot-canvas" />
-      {error && <p role="alert">{error}</p>}
+      <div ref={element} className="fw-plot-canvas" hidden={!!error} />
+      {error && <>
+        <StaticFunctionPlot scene={scene} samples={plot.curves}/>
+        <Recovery title="交互绘图暂不可用" message={error}
+          retryLabel="重试交互绘图" retry={() => {
+            setError("");
+            setRevision(value => value+1);
+          }}/>
+      </>}
     </div>
   );
 }

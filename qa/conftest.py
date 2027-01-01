@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import random
 import shutil
 import socket
 import subprocess
@@ -60,6 +61,23 @@ runpy.run_path(str(server), run_name='__main__')
 """
 
 
+def workstation_port():
+    # Chrome can claim a released ephemeral port while Flask is starting on
+    # Windows. Pick a loopback port outside both the default and low ephemeral
+    # ranges, and check it with the same exclusive bind used by the launcher.
+    with socket.socket() as reserved:
+        if os.name == "nt":
+            reserved.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            for port in random.sample(range(20000, 32000), 16):
+                try:
+                    reserved.bind(("127.0.0.1", port))
+                    return port
+                except OSError:
+                    continue
+        reserved.bind(("127.0.0.1", 0))
+        return reserved.getsockname()[1]
+
+
 class PortableServer:
     def __init__(self, root, web, python, source=REPO / "backend"):
         self.root = root
@@ -74,9 +92,7 @@ class PortableServer:
         if not (web / "index.html").is_file():
             raise ValueError(f"Build frontend/dist-portable first. Missing {web / 'index.html'}")
         shutil.copytree(web, root / "web")
-        with socket.socket() as reserved:
-            reserved.bind(("127.0.0.1", 0))
-            self.port = reserved.getsockname()[1]
+        self.port = workstation_port()
         self.url = f"http://127.0.0.1:{self.port}"
 
     def start(self):
@@ -84,9 +100,17 @@ class PortableServer:
         log_path = self.root / "server.log"
         embedded = any(Path(self.python).parent.glob("python*._pth"))
         options = ["-s", "-B"] if embedded else ["-B"]
+        executable = self.python
+        # Follow CPython's multiprocessing.popen_spawn_win32. On Windows a
+        # venv launcher forks the actual interpreter. Own that process directly
+        # so stop() waits until SQLite closes before a restore or cleanup.
+        if (os.name == "nt" and not embedded and sys.prefix != sys.base_prefix
+                and Path(executable) == Path(sys.executable)):
+            executable = sys._base_executable
+            env["__PYVENV_LAUNCHER__"] = sys.executable
         with log_path.open("ab") as log:
             self.process = subprocess.Popen(
-                [self.python, *options, "-c", BOOT, str(self.root / "backend" / "portable_server.py"),
+                [executable, *options, "-c", BOOT, str(self.root / "backend" / "portable_server.py"),
                  str(Path(__file__).with_name("fake_deepseek.py"))],
                 cwd=self.root, env=env, stdout=log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 45

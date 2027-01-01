@@ -177,8 +177,14 @@ def test_joint_context_focus_switch_surface_reveal_and_one_undo(page, server, ca
     assert scene["mode"] == function["mode"] and scene["parameters"] == function["parameters"]
     assert scene["range"] == {key: function[key] for key in ("xMin", "xMax", "yMin", "yMax")}
     assert scene["controls"]
-    assert scene["curves"] == [{key: curve[key] for key in ("id", "label", "expression", "domainMin", "domainMax")}
-                               for curve in function["curves"]]
+    # The companion receives explicit defaults even for compact saved scenes.
+    curve_fields = ("id", "label", "expression", "domainMin", "domainMax", "visible")
+    defaults = {"legendName": "", "color": "auto", "dash": "solid", "showInLegend": True}
+    assert scene["curves"] == [
+        {**{key: curve[key] for key in curve_fields},
+         **{key: curve.get(key, value) for key, value in defaults.items()}}
+        for curve in function["curves"]
+    ]
     assert "available_scene_controls" not in context
     expect(page.get_by_role("log", name="伴学对话记录")).to_contain_text(answer)
     expect(page.get_by_role("tab", name="3D 曲面")).to_have_attribute("aria-selected", "true")

@@ -212,7 +212,6 @@ def prepare():
                 str(report),
                 "-r",
                 str(REQUIREMENTS),
-                "tzdata",
             ],
             check=True,
             stdout=sys.stderr,

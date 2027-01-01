@@ -149,6 +149,7 @@ const validators = new Map<string, ValidateEntry>([
   ["axiom-companion-muted", json(z.boolean())],
   ["axiom-auto-enrich", json(z.boolean())],
   ["axiom-offline-concept", (value) => id.parse(value)],
+  ["axiom-study-book", (value) => id.parse(value)],
   ["axiom-last-page", (value) => z.enum(validRoutes).parse(value)],
 ]);
 const prefixes: [string, ValidateEntry][] = [

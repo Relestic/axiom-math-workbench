@@ -3,6 +3,8 @@ import { personal } from "../../data/personal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { useAppData } from "../../app/DataProvider";
+import { Recovery } from "../../components/Recovery";
+import { withDeadline } from "../../lib/operation";
 import { MathText, SymbolBar, MathPreview } from "../../components/Math";
 import { useAIConnection } from "../ai/connection";
 import { companionErrorMessage, formatActionNotice, localReply, requestReply, type Message } from "./reply";
@@ -20,6 +22,7 @@ function BubbleText({text}: {text:string}) {
 }
 
 type Turn = Message & { scope: string; actionNotice?: string };
+type FailedQuestion = {question:string; message:string; allowLocal:boolean};
 const quickQuestions: Record<string, string[]> = {
   textbook: ["解释当前定义", "梳理条件"],
   proof: ["解释这一步", "这一步的依据"],
@@ -45,6 +48,8 @@ export function CompanionPanel({page, desk}: {
   const [input,setInput] = useState("");
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState("");
+  const [failure, setFailure] = useState<FailedQuestion | null>(null);
+  const inFlight = useRef("");
   const [symbolsOpen,setSymbolsOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
   const sequence = useRef(0);
@@ -62,7 +67,11 @@ export function CompanionPanel({page, desk}: {
   const previousScope = useRef(scope);
   const requestedScope = useRef<string | null>(null);
 
-  function cancelQuestion() {
+  function cancelQuestion(restore = false) {
+    const question = inFlight.current;
+    if (restore && question) setInput(value => value || question);
+    inFlight.current = "";
+    setFailure(null);
     sequence.current++;
     request.current?.abort();
     request.current = null;
@@ -87,7 +96,7 @@ export function CompanionPanel({page, desk}: {
   useEffect(() => {
     const box = transcript.current;
     if (box) box.scrollTop = box.scrollHeight;
-  }, [turns,busy]);
+  }, [turns,busy,notice,failure]);
 
   useEffect(() => {
     const explain = (event: Event) => {
@@ -103,30 +112,44 @@ export function CompanionPanel({page, desk}: {
     return () => window.removeEventListener("axiom:explain-attempt", explain);
   }, [scope]);
 
-  async function ask(raw:string) {
+  async function ask(raw:string, forceLocal = false) {
     const question = raw.trim();
     if (!question || request.current || !unit) return;
+    const local = forceLocal || !status?.configured;
+    function recover(message:string, allowLocal = !local) {
+      setFailure({question, message, allowLocal});
+      setInput(value => value || question);
+    }
     let workspace: ReturnType<typeof queryWorkspace>;
     try {
       workspace = desk ? queryDeskWorkspace(desk.study, desk.board, desk.collapsed) : queryWorkspace(page);
     } catch (cause) {
-      setNotice(companionErrorMessage(cause));
+      recover(companionErrorMessage(cause), false);
       return;
     }
     if ((desk || ["textbook", "proof", "exercises", "explore", "surface", "diagram"].includes(page)) && !workspace.ready) {
-      setNotice("正在加载当前学习内容，请稍后再提问。");
+      recover("正在加载当前学习内容，请稍后重试。", false);
       return;
     }
     const id = ++sequence.current;
     requestedScope.current = null;
     const controller = new AbortController();
+    const signal = withDeadline(controller.signal, 120_000);
+    inFlight.current = question;
     request.current = controller;
     setBusy(true);
+    setFailure(null);
     setNotice("");
-    setInput("");
+    setInput(value => value.trim() === question ? "" : value);
     setSymbolsOpen(false);
-    setTurns(items => [...items.slice(-29), {role:"user", content:question, scope}]);
-    const local = !status?.configured;
+    // A retry should not send the unanswered question twice in model history.
+    const history = turns.filter(turn => turn.scope === scope);
+    if (history.at(-1)?.role === "user") history.pop();
+    setTurns(items => {
+      const last = items.at(-1);
+      if (last?.scope === scope && last.role === "user" && last.content === question) return items;
+      return [...items.slice(-29), {role:"user", content:question, scope}];
+    });
     try {
       const details = workspace.context;
       const proof = object(details.proof), exercise = object(details.exercise);
@@ -142,15 +165,16 @@ export function CompanionPanel({page, desk}: {
         })
         : await requestReply(question, {
           page, concept_id:unit.id, title:unit.title, definition:unit.definition, formula:unit.formula, ...details,
-        }, turns.filter(turn => turn.scope === scope), controller.signal);
+        }, history, signal);
       if (id !== sequence.current) return;
+      signal.throwIfAborted();
       if (!workspace.isCurrent()) {
-        setNotice("学习内容已更新，可按当前步骤重新提问。");
+        recover("学习内容已更新，未应用过期回复。可按当前步骤重新提问。");
         return;
       }
       let failedBatch: {count: number; reason: string} | undefined;
       if (reply.actions.length) {
-        const applied = await workspace.dispatchActions(reply.actions, controller.signal, () => {
+        const applied = await workspace.dispatchActions(reply.actions, signal, () => {
           if (!desk) requestedScope.current = "desk/" + selectedConceptId;
         });
         if (id !== sequence.current) return;
@@ -159,14 +183,21 @@ export function CompanionPanel({page, desk}: {
         }
       }
       const actionNotice = formatActionNotice(reply.dropped, failedBatch);
+      if (actionNotice) {
+        const applied = reply.actions.length - (failedBatch?.count ?? 0);
+        if (!applied) recover("黑板未更改。请检查指令，或换一种方式重试。");
+        else setNotice("部分修改已生效。如需恢复，可以在对应黑板上撤销修改。");
+      } else if (forceLocal && !reply.actions.length) {
+        setNotice("本地模式只识别部分绘图指令，已提供讲义提示，黑板未更改。");
+      }
       setTurns(items => [...items.slice(-29), {role:"assistant",content:reply.display_markdown,
         local, scope, actionNotice}]);
     } catch (cause) {
       if (id === sequence.current && !controller.signal.aborted) {
-        setNotice(companionErrorMessage(cause));
+        recover(signal.aborted ? "等待讲解超时，原问题已保留。" : companionErrorMessage(cause));
       }
     } finally {
-      if (id === sequence.current) { setBusy(false); request.current = null; }
+      if (id === sequence.current) { setBusy(false); request.current = null; inFlight.current = ""; }
     }
   }
 
@@ -189,7 +220,14 @@ export function CompanionPanel({page, desk}: {
         {m.actionNotice && <p className="companion-notice" role="status">{m.actionNotice}</p>}
       </article>)}
       {busy && <p role="status" className="companion-intro">正在准备讲解…</p>}
-      {notice && <p className="companion-notice" role="status">{notice}</p>}
+      {notice && <p className="companion-intro" role="status">{notice}</p>}
+      {failure && <Recovery title="本次提问未完成" message={failure.message}
+        retryLabel="重试提问" retry={() => void ask(failure.question)}
+        dismiss={() => setFailure(null)}>
+        {failure.allowLocal && <button type="button" className="btn" onClick={() => void ask(failure.question,true)}>
+          改用本地处理
+        </button>}
+      </Recovery>}
     </div>
     <div className="companion-compose"
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSymbolsOpen(false); }}>
@@ -197,13 +235,14 @@ export function CompanionPanel({page, desk}: {
         <button className="btn" type="button" key={q} disabled={busy} onClick={() => void ask(q)}>{q}</button>)}</div>
       <form onSubmit={e => { e.preventDefault(); void ask(input); }}>
         <textarea ref={field} rows={2} maxLength={2000} value={input} aria-label="向小刻提问"
-          placeholder="问问当前的步骤或公式…" onFocus={() => setSymbolsOpen(true)} onChange={e => setInput(e.target.value)} />
+          placeholder="问问当前的步骤或公式…" onFocus={() => setSymbolsOpen(true)}
+          onChange={e => {setInput(e.target.value); setFailure(null);}} />
         {symbolsOpen && <SymbolBar inputRef={field} value={input} onChange={setInput} />}
         <MathPreview value={input} />
         <div className="companion-send">
           <button className="btn companion-symbol-toggle" type="button" aria-label="数学符号" title="数学符号"
             aria-expanded={symbolsOpen} onClick={() => setSymbolsOpen(value => !value)}>∑</button>
-          {busy ? <button type="button" className="btn" onClick={cancelQuestion}>取消提问</button>
+          {busy ? <button type="button" className="btn" onClick={() => cancelQuestion(true)}>取消提问</button>
             : <button className="btn primary" type="submit" disabled={!input.trim()}><Send size={13}/>发送</button>}
         </div>
       </form>

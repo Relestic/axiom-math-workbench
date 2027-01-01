@@ -55,9 +55,17 @@ def run_batch(root, filename, port, private_data, *arguments):
                 subprocess.run(["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
                                capture_output=True, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
             process.wait(timeout=15)
-            with socket.socket() as probe:
-                probe.settimeout(1)
-                assert probe.connect_ex(("127.0.0.1", port)) != 0, "The test's server still holds its port"
+            # Windows may still be releasing the child interpreter's socket
+            # after cmd.exe has exited. Require the listener to disappear.
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                with socket.socket() as probe:
+                    probe.settimeout(1)
+                    if probe.connect_ex(("127.0.0.1", port)) != 0:
+                        break
+                time.sleep(0.1)
+            else:
+                raise AssertionError("The test's server still holds its port")
 
 
 def inspect_launched_app(browser, url, sample_pdf, private_data, existing_book=None):
@@ -70,6 +78,8 @@ def inspect_launched_app(browser, url, sample_pdf, private_data, existing_book=N
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url + "/#proof")
         expect(page).to_have_url(re.compile("#desk/proof$"))
+        page.get_by_role("button", name="先不登录，以本机默认空间体验", exact=True).click()
+        expect(page.locator("#ax-gate")).to_be_hidden()
         page.goto(url + "/#examples")
         expect(page).to_have_url(re.compile("#desk/textbook$"))
         expect(page.get_by_role("tablist", name="学习步骤").get_by_role("tab")).to_have_text(

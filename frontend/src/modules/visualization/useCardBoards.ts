@@ -9,7 +9,7 @@ const defaults = {functionScene:initialScene, surfaceScene:defaultSurfaceScene, 
 
 export function useCardBoards(id: string, unit: CurriculumUnit | undefined) {
   const [session, setSession] = useState(() => new Map<string, CardEdits>());
-  const stored = useMemo(() => readCardEdits(id), [id]);
+  const stored = useMemo(() => readCardEdits(id, !unit?.textbookSource), [id, !!unit?.textbookSource]);
   const edits = session.get(id) ?? stored;
   const [generation, setGeneration] = useState<{id:string; visual:CardVisual}>();
   const visual = generation?.id === id ? generation.visual : unit?.visual;

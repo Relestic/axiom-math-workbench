@@ -18,6 +18,9 @@
 .companion-paragraph + .companion-paragraph { margin-top:5px; }
 .companion-compose { flex:none; padding:8px 12px; border-top:1px solid var(--border); }
 .companion-notice { margin-bottom:6px; color:var(--amber); }
+.companion-transcript .recovery { padding: 10px; }
+.companion-transcript .recovery-actions { margin-left: 0; gap: 5px; }
+.companion-transcript .recovery-actions .btn { padding-inline: 7px; }
 .companion-quick { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:7px; }
 .companion-quick .btn { font-size:11px; padding:4px 6px; }
 .companion-compose textarea { display:block; width:100%; resize:vertical; min-height:42px; max-height:100px; padding:7px; font-size:13px; background:var(--surface-raised); color:var(--text); border:1px solid var(--border-strong); border-radius:var(--radius-sm); }

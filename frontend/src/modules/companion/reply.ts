@@ -63,7 +63,8 @@ export function localReply(question: string, unit: CurriculumUnit, classic: Clas
   let display: string;
   if (question.includes("反例")) {
     display = classic ? "考察命题「" + classic.statement + "」。\n\n" + classic.negative + "。"
-      + classic.negativeCopy : "本单元的条件辨析可以从这个例子入手。\n\n" + unit.example;
+      + classic.negativeCopy : unit.example ? "本单元的条件辨析可以从这个例子入手。\n\n" + unit.example
+        : "当前卡片没有配套反例。请先核对原文中的条件。\n\n" + unit.definition;
   } else if (question.includes("补全条件") && classic) {
     display = classic.repair + (lesson.evidence ? "\n\n" + lesson.evidence : "");
   } else if (question.includes("条件") && unit.conditions.length) {
@@ -71,7 +72,7 @@ export function localReply(question: string, unit: CurriculumUnit, classic: Clas
   } else if (question.includes("依据") && lesson.step) {
     display = lesson.step + "\n\n本单元可核对的依据：" + unit.tools.join("、") + "。";
   } else if (/提示|怎么做|思路/.test(question)) {
-    display = (lesson.answer ? "对照你已写的作答，检查下面的关键条件。\n\n" : "") + (lesson.hint || unit.hint);
+    display = (lesson.answer ? "对照你已写的作答，检查下面的关键条件。\n\n" : "") + (lesson.hint || unit.hint || unit.definition);
   } else if (lesson.diagram) {
     display = lesson.diagram;
   } else if (lesson.expression) {

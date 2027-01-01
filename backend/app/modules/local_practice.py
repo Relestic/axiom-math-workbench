@@ -2,11 +2,10 @@
 
 import json
 import uuid
-from threading import Lock
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
@@ -17,7 +16,9 @@ from ..models import Attempt, Exercise, Tool, utcnow
 from ..serializers import attempt_out, exercise_out
 from .content_service import get_progress
 from .exercise_service import DELIVERABLE_REVIEW, submit_attempt
+from .generation import generation_lock
 from .local_textbooks import card_material, lookup_card
+from .reading_material import reading_question
 
 
 class ModelAnswer(BaseModel):
@@ -31,6 +32,13 @@ Focus = Annotated[str, StringConstraints(min_length=1, max_length=400)]
 class CardExerciseRequest(ModelAnswer):
     count: int = Field(default=1, ge=1, le=2)
     focus: Literal["concept", "proof", "calculation"] = "concept"
+    mode: Literal["local", "ai"] = "ai"
+    request_id: str | None = Field(default=None, min_length=1, max_length=80)
+
+
+class SymbolicCheck(ModelAnswer):
+    kind: Literal["expression", "integral", "derivative"]
+    expected: str = Field(min_length=1, max_length=300)
 
 
 class CardExercise(ModelAnswer):
@@ -40,6 +48,15 @@ class CardExercise(ModelAnswer):
     hint: Text
     solution_steps: list[Text] = Field(min_length=1, max_length=20)
     checks: list[Text] = Field(min_length=2, max_length=12)
+    answer_check: SymbolicCheck | None = None
+
+    @model_validator(mode="after")
+    def check_reference(self):
+        if self.answer_check:
+            if self.exercise_type != "calculation" or self.answer_check.kind != "expression":
+                raise ValueError("A card reference must check a final calculation result.")
+            compile_expression(self.answer_check.expected)
+        return self
 
 
 class CardExerciseBatch(ModelAnswer):
@@ -61,11 +78,6 @@ class Review(ModelAnswer):
 class SolutionStep(ModelAnswer):
     title: Text
     text: Text
-
-
-class SymbolicCheck(ModelAnswer):
-    kind: Literal["expression", "integral", "derivative"]
-    expected: str = Field(min_length=1, max_length=300)
 
 
 class Variant(ModelAnswer):
@@ -104,9 +116,6 @@ VARIANT_PROMPT = """根据学生的原题、真实答案、missing_steps 和 tar
 （每项 title 和 text）、checks 与 common_errors（均为非空字符串数组）。计算题必须另给
 answer_check 对象，kind 为 expression、integral 或 derivative，expected 是仅含 x 的受限实表达式；
 对 integral、derivative 检验填写与学生原函数的导数相比较的表达式。证明题省略 answer_check。"""
-
-# Serialize only colliding requests in a bounded set of locks, including concurrent double-clicks.
-_variant_locks = [Lock() for _ in range(32)]
 
 
 def owned_attempt(session, user, attempt_id):
@@ -162,13 +171,12 @@ def messages(system, source):
     ]
 
 
-def generate_card_exercises(session, user, card_id, options):
-    concept, book = lookup_card(session, user, card_id, allow_builtin=True)
+def _model_questions(session, user, concept, book, options):
     use_local_ai()
     context = card_material(concept, book)
-    context.update(options.model_dump())
+    context.update(count=options.count, focus=options.focus)
     context["recent_statements"] = list(session.scalars(select(Exercise.statement).where(
-        Exercise.topic_id == card_id, Exercise.source == "textbook-exercise",
+        Exercise.topic_id == concept.id, Exercise.source == "textbook-exercise",
         Exercise.provenance["user_id"].as_string() == user.id, Exercise.status == "published",
     ).order_by(Exercise.created_at.desc()).limit(5)))
     prompt = (
@@ -177,6 +185,8 @@ def generate_card_exercises(session, user, card_id, options):
         "calculation 练习计算。题干自足，写明所需条件与问题。只返回 JSON 对象，exercises 数组每题含 "
         "title、statement、exercise_type（proof 或 calculation）、hint、solution_steps（非空字符串数组）、"
         "checks（至少两条可操作的自查要点，字符串数组）。"
+        "若计算题有唯一的数值或单变量表达式答案，请附 answer_check 对象，kind 固定为 expression，"
+        "expected 为可直接计算的最终表达式，只允许变量 x 和显式乘号。证明题和无法可靠判分的题省略此字段。"
     )
 
     def validate(raw):
@@ -187,16 +197,59 @@ def generate_card_exercises(session, user, card_id, options):
 
     result, candidates = chat(session, messages(prompt, context), user_id=user.id,
                               purpose="card_exercises", max_tokens=4500, validator=validate)
+    return result.model, [candidate.model_dump(exclude_none=True) for candidate in candidates]
+
+
+def _question_codes(user_id, card_id, options: CardExerciseRequest):
+    """A lost response can be retried without another problem set or model bill."""
+    batch = options.request_id or uuid.uuid4().hex
+    key = json.dumps([user_id, card_id, options.mode, options.focus, options.count, batch])
+    return ["card-ex-" + uuid.uuid5(uuid.NAMESPACE_URL, f"{key}/{i}").hex for i in range(options.count)]
+
+
+def generate_card_exercises(session, user, card_id, options):
+    codes = _question_codes(user.id, card_id, options)
+    # Publish before waking a second click. Separate processes still share the
+    # unique exercise codes, so recover an already committed batch on conflict.
+    with generation_lock((user.id, card_id)):
+        try:
+            result = _publish_questions(session, user, card_id, options, codes)
+            session.commit()
+            return result
+        except IntegrityError:
+            session.rollback()
+            lookup_card(session, user, card_id, allow_builtin=options.mode == "ai")
+            existing = [session.get(Exercise, code) for code in codes]
+            if not all(existing):
+                raise
+            return [exercise_out(row, include_solution=True) for row in existing]
+
+
+def _publish_questions(session, user, card_id, options, codes):
+    concept, book = lookup_card(session, user, card_id, allow_builtin=options.mode == "ai")
+    previous = [session.get(Exercise, code) for code in codes]
+    if all(previous):
+        return [exercise_out(row, include_solution=True) for row in previous]
+    if options.mode == "local":
+        count = session.scalar(select(func.count()).select_from(Exercise).where(
+            Exercise.topic_id == card_id, Exercise.source == "textbook-exercise",
+            Exercise.provenance["model"].as_string() == "local",
+            Exercise.provenance["user_id"].as_string() == user.id,
+        ))
+        model = "local"
+        questions = [reading_question(concept, count + i) for i in range(options.count)]
+    else:
+        model, questions = _model_questions(session, user, concept, book, options)
+
     # Check ownership again after the network call, before creating rows without a textbook FK.
     _, book = lookup_card(session, user, card_id, allow_builtin=True)
     rows = []
-    for candidate in candidates:
-        code = "card-ex-" + uuid.uuid4().hex
+    for code, question in zip(codes, questions, strict=True):
         row = Exercise(
-            id=code, code=code, topic_id=card_id, **candidate.model_dump(),
+            id=code, code=code, topic_id=card_id, **question,
             source="textbook-exercise", status="published", review_status="auto_checked", published_at=utcnow(),
             provenance={"user_id": user.id, "textbook_id": book.id if book else None,
-                        "card_id": card_id, "model": result.model},
+                        "card_id": card_id, "model": model},
         )
         session.add(row)
         rows.append(row)
@@ -225,7 +278,7 @@ def submit_local(session, user, payload, key):
         if attempt.answer_text != payload.answer_text or attempt.answer_format != payload.answer_format:
             raise ApiError("conflict", "该请求键已用于另一份答案")
         return result
-    if local_key_store().status()["state"] == "unset":
+    if attempt.exercise.provenance.get("model") == "local" or local_key_store().status()["state"] == "unset":
         return result
     try:
         use_local_ai()
@@ -268,7 +321,7 @@ def generate_variant(session, user, attempt_id, focus):
         raise ApiError("not_found", "原练习已停止发布")
     focus = focus_for(attempt, focus)
     identifier = "variant-" + uuid.uuid5(uuid.NAMESPACE_URL, f"axiom/{attempt.id}/{focus}").hex
-    with _variant_locks[hash(identifier) % len(_variant_locks)]:
+    with generation_lock(identifier):
         current = session.get(Exercise, identifier)
         if current:
             return exercise_out(current, include_solution=True)

@@ -21,6 +21,17 @@ test("archived examples resume the lecture and preserve both board conversations
   }
 });
 
+test("each topic keeps its return question when a learning archive is restored", () => {
+  const snapshot = {
+    "axiom-exercise-variant-continuous": "4",
+    "axiom-exercise-variant-continuous.alternate": "card-ex-" + "c".repeat(32),
+    "axiom-exercise-variant-uniform": "variant-" + "d".repeat(32),
+    "axiom-exercise-variant-uniform.alternate": "3",
+  };
+  assert.deepEqual(validateLearningStorage(snapshot), snapshot);
+  assert.throws(() => validateLearningStorage({ "axiom-exercise-variant-uniform.alternate": "missing" }));
+});
+
 test("auto enrichment preference round trips as a boolean", () => {
   for (const value of ["false", "true"]) {
     const snapshot = {"axiom-auto-enrich": value};

@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { withDeadline } from "./operation";
 
 import type {
   BookmarkDto,
@@ -411,6 +412,8 @@ export async function submitDiagnosticTyped(
 }
 
 export async function submitAttemptTyped(input: {
+  idempotencyKey?: string;
+  signal?: AbortSignal;
   exerciseId: string;
   answer: string;
   hintsUsed: number;
@@ -418,12 +421,13 @@ export async function submitAttemptTyped(input: {
 }): Promise<DataBundleDto["attempts"][number]> {
   return apiFetch("/api/v1/attempts", {
     method: "POST",
+    signal: withDeadline(input.signal, 180_000),
     body: JSON.stringify({
       exercise_id: input.exerciseId,
       answer_text: input.answer,
       hints_used: input.hintsUsed,
       solution_viewed: input.solutionViewed,
-      idempotency_key: `web-${input.exerciseId}-${Date.now()}`,
+      idempotency_key: input.idempotencyKey ?? `web-${input.exerciseId}-${Date.now()}`,
     }),
   });
 }

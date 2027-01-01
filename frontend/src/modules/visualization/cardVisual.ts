@@ -42,12 +42,12 @@ export const editsSchema = z.strictObject({
 });
 export const sceneField = {explore: "functionScene", surface: "surfaceScene", diagram: "diagramScene"} as const;
 const keyPrefix = "axiom-card-visual-";
-export function readCardEdits(id: string): CardEdits {
+export function readCardEdits(id: string, adoptLegacy = true): CardEdits {
   try {
     const raw = localStorage.getItem(keyPrefix + id);
     if (raw) return editsSchema.parse(JSON.parse(raw));
     // Adopt pre-M17 standalone boards once, on the originally selected card.
-    if (Object.keys(localStorage).some(key => key.startsWith(keyPrefix))) return {};
+    if (!adoptLegacy || Object.keys(localStorage).some(key => key.startsWith(keyPrefix))) return {};
     const old: CardEdits = {};
     for (const [key, board] of [["function","explore"],["surface","surface"],["diagram","diagram"]] as const) {
       const legacy = localStorage.getItem("axiom-" + key + "-scene");
