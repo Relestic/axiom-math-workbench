@@ -1,4 +1,5 @@
 import { localGraphReply } from "./localGraph";
+import { describeError, journal } from "../diagnostics/journal";
 import { personal } from "../../data/personal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
@@ -116,6 +117,7 @@ export function CompanionPanel({page, desk}: {
     const question = raw.trim();
     if (!question || request.current || !unit) return;
     const local = forceLocal || !status?.configured;
+    const mode = local ? "local" : "ai";
     function recover(message:string, allowLocal = !local) {
       setFailure({question, message, allowLocal});
       setInput(value => value || question);
@@ -124,10 +126,12 @@ export function CompanionPanel({page, desk}: {
     try {
       workspace = desk ? queryDeskWorkspace(desk.study, desk.board, desk.collapsed) : queryWorkspace(page);
     } catch (cause) {
+      journal.record("companion.reply", "error", { mode, ...describeError(cause) });
       recover(companionErrorMessage(cause), false);
       return;
     }
     if ((desk || ["textbook", "proof", "exercises", "explore", "surface", "diagram"].includes(page)) && !workspace.ready) {
+      journal.record("companion.reply", "error", { mode, errorType: "WorkspaceChanged" });
       recover("正在加载当前学习内容，请稍后重试。", false);
       return;
     }
@@ -169,6 +173,7 @@ export function CompanionPanel({page, desk}: {
       if (id !== sequence.current) return;
       signal.throwIfAborted();
       if (!workspace.isCurrent()) {
+        journal.record("companion.reply", "cancelled", { mode, errorType: "WorkspaceChanged" });
         recover("学习内容已更新，未应用过期回复。可按当前步骤重新提问。");
         return;
       }
@@ -183,6 +188,12 @@ export function CompanionPanel({page, desk}: {
         }
       }
       const actionNotice = formatActionNotice(reply.dropped, failedBatch);
+      journal.record("companion.reply", "ok", { mode });
+      if (reply.actions.length || actionNotice) {
+        journal.record("visual.edit", actionNotice ? "error" : "ok", {
+          mode, errorType: actionNotice ? "ActionRejected" : undefined,
+        });
+      }
       if (actionNotice) {
         const applied = reply.actions.length - (failedBatch?.count ?? 0);
         if (!applied) recover("黑板未更改。请检查指令，或换一种方式重试。");
@@ -194,6 +205,7 @@ export function CompanionPanel({page, desk}: {
         local, scope, actionNotice}]);
     } catch (cause) {
       if (id === sequence.current && !controller.signal.aborted) {
+        journal.record("companion.reply", "error", { mode, ...describeError(signal.aborted ? signal.reason : cause) });
         recover(signal.aborted ? "等待讲解超时，原问题已保留。" : companionErrorMessage(cause));
       }
     } finally {

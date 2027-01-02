@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from flask import Flask, jsonify, request
+from flask import Flask, current_app, g, has_request_context, jsonify, request
 from pydantic import BaseModel, ValidationError
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 ERROR_STATUS = {
@@ -46,15 +47,24 @@ class ApiError(Exception):
 
 
 def _request_id() -> str:
-    try:
-        from flask import g
-
-        return getattr(g, "request_id", "")
-    except Exception:  # pragma: no cover - outside request context
-        return ""
+    return getattr(g, "request_id", "") if has_request_context() else ""
 
 
-def error_response(error: ApiError):
+def _local_fault_location(source: Exception) -> str | None:
+    """Keep one application module and line. Never attach locals, paths or messages."""
+    if not current_app.config["AXIOM"].local_mode:
+        return None
+    location = None
+    trace = source.__traceback__
+    while trace:
+        module = trace.tb_frame.f_globals.get("__name__", "")
+        if isinstance(module, str) and re.fullmatch(r"app(?:\.[a-z_][a-z_0-9]{0,59}){1,5}", module):
+            location = f"{module}:{trace.tb_lineno}"
+        trace = trace.tb_next
+    return location
+
+
+def error_response(error: ApiError, *, source: Exception | None = None):
     payload: dict[str, Any] = {
         "error": {
             "code": error.code,
@@ -68,6 +78,11 @@ def error_response(error: ApiError):
     response.status_code = error.status
     for key, value in error.headers.items():
         response.headers[key] = value
+    if error.code in ERROR_STATUS:
+        response.headers["X-Axiom-Error-Code"] = error.code
+    location = _local_fault_location(source if source is not None else error)
+    if location:
+        response.headers["X-Axiom-Fault"] = location
     return response
 
 
@@ -121,7 +136,8 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(ValidationError)
     def _pydantic_error(error: ValidationError):
         return error_response(
-            ApiError("unprocessable", "数据校验失败", details=error.errors(include_url=False))
+            ApiError("unprocessable", "数据校验失败", details=error.errors(include_url=False)),
+            source=error,
         )
 
     @app.errorhandler(HTTPException)
@@ -145,16 +161,18 @@ def register_error_handlers(app: Flask) -> None:
             from .db import get_session
 
             get_session().rollback()
-        except Exception:
-            pass
-        app.logger.warning("integrity error: %s", error.orig)
+        except (SQLAlchemyError, RuntimeError):
+            app.logger.warning("request_id=%s database rollback failed", _request_id())
+        app.logger.warning("request_id=%s integrity error", _request_id())
         return error_response(
-            ApiError("conflict", "该记录与已有数据冲突，请检查唯一标识或重复提交")
+            ApiError("conflict", "该记录与已有数据冲突，请检查唯一标识或重复提交"),
+            source=error,
         )
 
     @app.errorhandler(Exception)
     def _unexpected(error: Exception):
-        app.logger.exception("unhandled error: %s", error)
+        app.logger.exception("request_id=%s unhandled error", _request_id())
         return error_response(
-            ApiError("internal", "服务端发生未预期错误，请稍后重试")
+            ApiError("internal", "服务端发生未预期错误，请稍后重试"),
+            source=error,
         )

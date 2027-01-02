@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Data, Layout, PlotlyHTMLElement } from "plotly.js";
+import { describeError, journal } from "../modules/diagnostics/journal";
 import { curveEvaluator, type Scene } from "../lib/plotScene";
 import {
   parseFormula,
@@ -319,8 +320,10 @@ export default function FunctionPlot({
           if (typeof x === "number") onPointRef.current(x);
         });
       })
-      .catch(() => {
-        if (!cancelled) setError("已切换到静态预览，仍可编辑函数。交互、缩放和辅助线暂不可用。");
+      .catch((cause) => {
+        if (cancelled) return;
+        journal.record("visual.render", "error", describeError(cause));
+        setError("已切换到静态预览，仍可编辑函数。交互、缩放和辅助线暂不可用。");
       });
     return () => {
       cancelled = true;

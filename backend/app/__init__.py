@@ -6,14 +6,13 @@ import atexit
 import logging
 import sys
 import uuid
-from datetime import datetime, timezone
+from time import perf_counter
 
-from flask import Flask, Response, g, jsonify, make_response, request
-from werkzeug.exceptions import HTTPException
+from flask import Flask, Response, g, make_response, request
 
 from .config import Config, load_config
 from .db import close_session, get_engine, init_db
-from .errors import ApiError, error_response, register_error_handlers
+from .errors import ApiError, register_error_handlers
 from .ratelimit import SlidingWindowLimiter
 
 
@@ -95,7 +94,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     @app.before_request
     def _before():
         g.request_id = _request_id()
-        g.started_at = datetime.now(timezone.utc)
+        g.started_at = perf_counter()
         if request.method == "OPTIONS":
             response = make_response("", 204)
             origin = _cors_origin(config, request.headers.get("Origin"))
@@ -114,6 +113,9 @@ def create_app(overrides: dict | None = None) -> Flask:
     @app.after_request
     def _after(response: Response):
         response.headers["X-Request-ID"] = getattr(g, "request_id", "")
+        if request.path.startswith("/api/") and hasattr(g, "started_at"):
+            elapsed_ms = (perf_counter() - g.started_at) * 1000
+            response.headers.add("Server-Timing", f"axiom;dur={elapsed_ms:.1f}")
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers["Referrer-Policy"] = "same-origin"
@@ -133,7 +135,7 @@ def create_app(overrides: dict | None = None) -> Flask:
                 "request_id=%s method=%s path=%s status=%s",
                 getattr(g, "request_id", ""),
                 request.method,
-                request.path,
+                request.url_rule.rule if request.url_rule else "unmatched",
                 response.status_code,
             )
         return response
@@ -147,11 +149,11 @@ def create_app(overrides: dict | None = None) -> Flask:
     from .api.admin import bp as admin_bp
     from .api.ai import bp as ai_bp
     from .api.ai import legacy_bp
-    from .api.companion import bp as companion_bp
     from .api.archive import bp as archive_bp
     from .api.auth import bp as auth_bp
     from .api.bootstrap import bp as bootstrap_bp
     from .api.catalog import bp as catalog_bp
+    from .api.companion import bp as companion_bp
     from .api.console import bp as console_bp
     from .api.exercises import bp as exercises_bp
     from .api.graph import bp as graph_bp
@@ -212,5 +214,7 @@ def _apply_cors(response: Response, origin: str) -> None:
     response.headers["Access-Control-Allow-Methods"] = (
         "GET, POST, PATCH, PUT, DELETE, OPTIONS"
     )
-    response.headers["Access-Control-Expose-Headers"] = "X-Request-ID, Retry-After"
+    response.headers["Access-Control-Expose-Headers"] = (
+        "X-Request-ID, Retry-After, Server-Timing, X-Axiom-Error-Code, X-Axiom-Fault"
+    )
     response.headers["Access-Control-Max-Age"] = "600"

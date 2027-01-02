@@ -1,3 +1,4 @@
+import { diagnosticFetch } from "../diagnostics/network";
 import { ApiError, apiFetch, apiUrl } from "../../lib/api";
 import { providerLabels, type AIProvider, type CodexEffort, type LegacyDeepSeekModel } from "./models";
 export type { DeepSeekModel } from "./models";
@@ -10,7 +11,7 @@ export type AIStatus = {
 };
 
 export async function fetchAIStatus(): Promise<AIStatus> {
-  const response = await fetch(apiUrl("/api/ai/status"));
+  const response = await diagnosticFetch(apiUrl("/api/ai/status"));
   if (!response.ok) throw new Error("无法读取模型状态");
   return response.json();
 }

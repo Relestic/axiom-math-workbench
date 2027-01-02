@@ -14,7 +14,7 @@ type VisualProps = { id: string; accept: (visual: CardVisual) => void };
 function VisualCreation({ id, accept }: VisualProps) {
   const { refreshLocal } = useAppData();
   const { status } = useAIConnection();
-  const task = useCardGeneration(id);
+  const task = useCardGeneration(id, "visual.create");
   const [mode, setMode] = useState<GenerationMode>("local");
   const createButton = useStudyTarget<HTMLButtonElement>("visual");
 
@@ -26,6 +26,7 @@ function VisualCreation({ id, accept }: VisualProps) {
         accept(visual);
         void refreshLocal().catch(() => undefined);
       },
+      next,
     );
   }
 

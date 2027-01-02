@@ -1,4 +1,5 @@
 import type { Attempt } from "../domain/types";
+import { describeError, journal } from "../modules/diagnostics/journal";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { operationMessage, withDeadline } from "../lib/operation";
@@ -28,6 +29,7 @@ export function useLocalCatalog(enabled: boolean) {
       setError("");
     } catch (error) {
       if (controller.signal.aborted) return;
+      journal.record("catalog.refresh", "error", describeError(error));
       // Keep both cached data and the workstation identity on transient failures.
       setError(operationMessage(error));
       throw error;

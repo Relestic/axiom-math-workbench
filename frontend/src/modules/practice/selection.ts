@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { variantCode } from "./review";
+import { journal } from "../diagnostics/journal";
 import type { Exercise } from "../../domain/types";
 
 const temporary = new Map<string, string>();
@@ -51,6 +52,7 @@ export function selectExercise(topic: string, value: string) {
     writeSelection(key + ".alternate", previous);
   }
   writeSelection(key, value);
+  journal.record(variantCode.test(value) ? "exercise.generated" : "exercise.parameter");
   window.dispatchEvent(new Event("axiom:exercise-selection"));
 }
 

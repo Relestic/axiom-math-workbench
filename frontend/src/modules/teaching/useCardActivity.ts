@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useOperation } from "../../lib/useOperation";
+import type { GenerationMode } from "./localTextbooks";
 
 // A desk has independent controls for the same card. Reserve one generation
 // at a time so a dwell timer cannot race a manual drawing or question.
@@ -33,12 +34,12 @@ export function useCardActivity(id: string) {
 
 // All manual card actions have the same cancellation and cleanup rules.
 // A rejected, aborted or unmounted action must also release its reservation.
-export function useCardGeneration(id: string) {
-  const task = useOperation();
+export function useCardGeneration(id: string, action: "proof.generate" | "visual.create" | "exercise.create") {
+  const task = useOperation(action);
   const activity = useCardActivity(id);
-  function run<T>(work: (signal: AbortSignal) => Promise<T>, accept?: (value: T) => void) {
+  function run<T>(work: (signal: AbortSignal) => Promise<T>, accept?: (value: T) => void, mode?: GenerationMode) {
     const release = activity.acquire();
-    if (release) void task.run(work, accept).finally(release);
+    if (release) void task.run(work, accept, mode).finally(release);
   }
   return { ...task, run, disabled: activity.busy };
 }

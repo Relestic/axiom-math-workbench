@@ -15,7 +15,7 @@ type Batch = { mode: GenerationMode; id: string; code?: string };
 export function CardExerciseActions({ unit, more }: { unit: CurriculumUnit; more: boolean }) {
   const { refreshLocal } = useAppData();
   const { status, available } = useAIConnection();
-  const generation = useCardGeneration(unit.id);
+  const generation = useCardGeneration(unit.id, "exercise.create");
   const batch = useRef<Batch | null>(null);
   const createButton = useStudyTarget<HTMLButtonElement>("practice");
   const [notice, setNotice] = useState("");
@@ -35,6 +35,7 @@ export function CardExerciseActions({ unit, more }: { unit: CurriculumUnit; more
       () => {
         batch.current = null;
       },
+      mode,
     );
   }
   function cancel() {

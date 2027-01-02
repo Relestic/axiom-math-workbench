@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { Recovery } from "./Recovery";
+import { describeError, journal } from "../modules/diagnostics/journal";
 
 type Props = {
   scope: string;
@@ -18,6 +19,10 @@ export class WorkspaceBoundary extends Component<Props> {
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch(error: Error) {
+    journal.record("runtime.render", "error", describeError(error));
   }
 
   render() {

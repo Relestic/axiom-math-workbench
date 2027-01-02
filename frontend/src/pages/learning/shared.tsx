@@ -21,7 +21,7 @@ export function CardGenerationButton({ cardId, label, generate }: {
   cardId:string; label: string; generate: (signal:AbortSignal) => Promise<void>;
 }) {
   const { status, available } = useAIConnection();
-  const task = useCardGeneration(cardId);
+  const task = useCardGeneration(cardId, "proof.generate");
   const run = () => task.run(generate);
   return <div>
     {task.busy ? <button type="button" className="btn" onClick={task.cancel}>停止等待推导</button> :

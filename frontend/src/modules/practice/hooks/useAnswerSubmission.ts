@@ -18,7 +18,7 @@ function readAssistance(id: string): Assistance {
 // this request, never the saved answer or feedback for any other exercise.
 export function useAnswerSubmission(id: string, notify: (text: string) => void) {
   const { data, submitAttempt } = useAppData();
-  const request = useOperation();
+  const request = useOperation("answer.submit");
   const requestKey = useRef("");
   const [answer, setAnswer] = useState(
     () => readDraft(id) ?? currentSubmission(data.attempts, id)?.answer ?? "",

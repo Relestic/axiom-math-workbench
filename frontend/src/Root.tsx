@@ -3,6 +3,7 @@ import App from "./App";
 import AuthScreen from "./pages/Auth";
 import { useAppData } from "./app/DataProvider";
 import { useSession } from "./lib/session";
+import { LogActions } from "./modules/diagnostics/Diagnostics";
 
 function Boot({ label }: { label: string }) {
   return (
@@ -35,6 +36,7 @@ function DataError({ message, retry }: { message: string; retry: () => void }) {
             重新加载
           </button>
           <button className="btn" onClick={enterOffline}>返回本地空间</button>
+          <LogActions compact />
           <p className="auth-hint">
             请确认后端仍在运行。若登录已失效，刷新页面后重新登录即可。
           </p>

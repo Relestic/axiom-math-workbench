@@ -25,7 +25,7 @@ function outcome(feedback: AttemptFeedback) {
 
 function CheckAnswer({ attempt, solution }: { attempt: Attempt; solution: string[] }) {
   const { rateAttempt } = useAppData();
-  const task = useOperation();
+  const task = useOperation("answer.rate");
   const understood = attempt.selfRating === "understood";
   return (
     <div className="grading-self">

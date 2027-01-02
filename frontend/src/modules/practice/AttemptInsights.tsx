@@ -18,7 +18,7 @@ export function AttemptInsights({
 }) {
   const { refreshLocal, selectConcept } = useAppData();
   const { status } = useAIConnection();
-  const task = useOperation();
+  const task = useOperation("exercise.variant");
   const review = attempt.aiReview;
   function generate() {
     if (!status?.configured) {

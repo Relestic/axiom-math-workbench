@@ -65,6 +65,9 @@ import { useSession } from "./lib/session";
 import { aiStatusLabel, DeepSeekSettings } from "./modules/ai/DeepSeekSettings";
 import { useAIConnection } from "./modules/ai/connection";
 import { providerLabels } from "./modules/ai/models";
+import { DiagnosticsPanel } from "./modules/diagnostics/Diagnostics";
+import { journal } from "./modules/diagnostics/journal";
+import { setDiagnosticContext } from "./modules/diagnostics/runtime";
 
 const LearningArchiveSettings = lazy(() => import("./modules/records/LearningArchiveSettings")
   .then((module) => ({ default: module.LearningArchiveSettings })));
@@ -76,6 +79,15 @@ export default function App() {
   const aiSettingsLabel = `个人 ${providerLabels[ai.status?.provider || "deepseek"]} 接入设置`;
   const aiState = ai.failed ? "error" : ai.status?.state || (ai.effective?.configured ? "ready" : "unset");
   const [route, setRoute] = useState(() => pageFromHash());
+  const lastPage = useRef("");
+  useEffect(() => {
+    setDiagnosticContext(session.serverMode, ai.status?.provider, ai.status?.configured);
+  }, [session.serverMode, ai.status?.provider, ai.status?.configured]);
+  useEffect(() => {
+    if (lastPage.current === route) return;
+    lastPage.current = route;
+    journal.record("page.view");
+  }, [route]);
   const [section, subpage] = route.split("/");
   const page = subpage || section;
   const [activePane, setActivePane] = useState(page);
@@ -562,6 +574,7 @@ export default function App() {
                 <button className="btn" onClick={() => {setModal(""); navigate("archive");}}>管理学习存档</button>
               </>
             )}
+            {(modal === "help" || modal === "profile") && <DiagnosticsPanel />}
           </section>
         </div>
       )}

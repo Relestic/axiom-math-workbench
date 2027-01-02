@@ -41,7 +41,7 @@ function BookManagement({
   disabled: boolean;
 }) {
   const { refreshLocal } = useAppData();
-  const task = useOperation();
+  const task = useOperation("book.manage");
   const [editing, setEditing] = useState<"name" | "delete" | null>(null);
   const [name, setName] = useState(book.title);
   function close() {
