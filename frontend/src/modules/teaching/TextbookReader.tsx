@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { diagnosticFetch } from "../diagnostics/network";
+import { describeError, journal } from "../diagnostics/journal";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useAppData } from "../../app/DataProvider";
 import { Recovery } from "../../components/Recovery";
@@ -9,7 +11,7 @@ import { renderPdfPages } from "./pdfPageRenderer";
 // PDF plug-ins can fire "load" even for an HTTP error response. Check a small
 // byte range and provide a PDF.js rendering path when the native viewer fails.
 async function verifyFile(url: string, signal: AbortSignal) {
-  const response = await fetch(url.split("#")[0] + "?probe=1", {
+  const response = await diagnosticFetch(url.split("#")[0] + "?probe=1", {
     headers: { Range: "bytes=0-1023" },
     signal,
   });
@@ -70,6 +72,7 @@ function PdfViewer({
         }
       } catch (cause) {
         if (!request.signal.aborted) {
+          journal.record("book.read", "error", describeError(signal.aborted ? signal.reason : cause));
           setError(
             signal.aborted
               ? "读取超时。请检查本地连接或切换阅读方式。"

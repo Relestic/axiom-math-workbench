@@ -3,6 +3,7 @@ import type { ExerciseDto } from "../../domain/dto";
 import { apiFetch } from "../../lib/api";
 import { cardVisualSchema, type CardVisual } from "../visualization/cardVisual";
 import { operationMessage, withDeadline } from "../../lib/operation";
+import { describeError, journal } from "../diagnostics/journal";
 import type { OCRPageImage } from "./pdfPageRenderer";
 
 const libraryPath = "/api/v1/local/textbooks";
@@ -21,21 +22,37 @@ export function uploadTextbook(file: File, signal?: AbortSignal) {
 
 export type UploadFailure = { file: File; message: string };
 
+function fileIssue(file: File) {
+  if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf")
+    return ["InvalidFileType", "请选择 PDF 文件。"] as const;
+  if (file.size === 0) return ["EmptyFile", "文件为空，请重新导出 PDF。"] as const;
+  if (file.size > 50 * 1024 * 1024) return ["FileTooLarge", "文件超过 50 MB，请分卷或压缩后重新选择。"] as const;
+}
+
 export async function uploadBooks(files: File[], signal: AbortSignal, progress?: (index: number) => void) {
   const books: LocalBook[] = [];
   const failures: UploadFailure[] = [];
   for (const [index, file] of files.entries()) {
     signal.throwIfAborted();
     progress?.(index);
+    const issue = fileIssue(file);
+    if (issue) {
+      journal.record("book.upload", "error", { errorType: issue[0] });
+      failures.push({ file, message: issue[1] });
+      continue;
+    }
+    const finish = journal.begin("book.upload");
     try {
-      if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf")
-        throw new Error("请选择 PDF 文件。");
-      if (file.size === 0) throw new Error("文件为空，请重新导出 PDF。");
-      if (file.size > 50 * 1024 * 1024) throw new Error("文件超过 50 MB，请分卷或压缩后重新选择。");
       const book = await uploadTextbook(file, signal);
-      if (!book?.id || !book.page_count) throw new Error("没有收到有效的教材信息，请重试。");
+      if (!book?.id || !book.page_count) {
+        finish("error", { errorType: "InvalidResponse" });
+        failures.push({ file, message: "没有收到有效的教材信息，请重试。" });
+        continue;
+      }
       books.push(book);
+      finish("ok");
     } catch (cause) {
+      finish(signal.aborted ? "cancelled" : "error", describeError(cause));
       signal.throwIfAborted();
       failures.push({ file, message: operationMessage(cause) });
     }
@@ -136,7 +153,11 @@ export async function createVisual(
   );
   signal.throwIfAborted();
   const result = cardVisualSchema.safeParse(draft?.visual);
-  if (!result.success) throw new Error("配图未通过数学或格式检查，已保留原图。");
+  if (!result.success) {
+    const error = new Error("配图未通过数学或格式检查，已保留原图。");
+    error.name = "InvalidVisual";
+    throw error;
+  }
   // Older workstations publish the first response directly.
   if (draft.preview) {
     await apiFetch(

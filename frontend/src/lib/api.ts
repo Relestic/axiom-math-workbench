@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { withDeadline } from "./operation";
+import { observeRequest } from "../modules/diagnostics/network";
 
 import type {
   BookmarkDto,
@@ -117,12 +118,11 @@ async function refreshAccessToken(): Promise<StoredSession> {
   if (!stored) throw new ApiError(401, "登录已失效，请重新登录", "unauthorized");
   if (!refreshPromise) {
     refreshPromise = (async () => {
-      const response = await fetch(apiUrl("/api/v1/auth/refresh"), {
+      const { response, data } = await observeRequest(apiUrl("/api/v1/auth/refresh"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token: stored.refreshToken }),
-      });
-      const data = await parseResponse(response);
+      }, parseResponse);
       if (!response.ok) {
         clearSession();
         throw toApiError(response, data);
@@ -161,8 +161,7 @@ export async function apiFetch<T>(
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(apiUrl(path), { ...init, headers });
-  const data = await parseResponse(response);
+  const { response, data } = await observeRequest(apiUrl(path), { ...init, headers }, parseResponse);
   if (response.status === 401 && auth && retryAuth && session?.refreshToken) {
     try {
       await refreshAccessToken();

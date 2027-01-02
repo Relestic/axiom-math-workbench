@@ -20,7 +20,7 @@ export function ExerciseHelp({
   saveNote: (text: string) => void;
 }) {
   const { loadHint, loadSolution } = useAppData();
-  const request = useOperation();
+  const request = useOperation("exercise.help");
   const [hint, setHint] = useState("");
   const [solution, setSolution] = useState<string[]>([]);
   const [kind, setKind] = useState<Help>("hint");

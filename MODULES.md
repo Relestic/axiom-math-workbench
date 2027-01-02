@@ -40,6 +40,13 @@
 
 同一批 AI 分析重复请求时复用 `Idempotency-Key`，服务端只记录卡片 ID。出题与作答重试分别复用请求标识和提交标识。若数据已保存、只是书架刷新失败，仅重新加载目录。修改这些逻辑时，连同 `frontend/tests/study-path.test.mjs`、`backend/tests/test_guided_study.py` 及 `qa/test_study_flow.py` 一起验证。
 
+### 问题排查与日志导出
+
+- `frontend/src/modules/diagnostics/journal.ts` 统一校验新事件和从 `sessionStorage` 恢复的事件，最多 200 条。进行中的操作按开始顺序保留，刷新时未结束的操作标为 `interrupted`。异步回调不会把已清空的事件写回来。
+- `endpoints.ts` 只输出登记过的接口模板，未登记的路径记为 `other`。由 `network.ts` 记录请求结果，沿用原处理器读取响应，不复制文件流。新增界面操作请使用固定的动作代码，不传用户文本、原始报错或业务对象。
+- `runtime.ts` 生成 `axiom-diagnostics/v1` 报告，事件时间使用 UTC。按 `requestId` 可关联服务端的 `X-Request-ID`。对比 `elapsedMs` 和 `serverMs` 可区分客户端等待与应用处理时间，本机模式的 `serverFault` 仅含应用模块和行号。浏览器异常的 `frame` 只含构建产物标识、行和列。不会读取服务器日志文件。
+- 用 `frontend/tests/diagnostics.test.mjs`、`backend/tests/test_request_diagnostics.py` 和 `qa/test_diagnostics.py` 检查脱敏、断网、失败重试、下载、复制和清空。
+
 ## 1. 教学内容
 
 - **负责范围**：教材、章节、知识点、定义/条件/定理/证明步骤、经典案例与正反例、引用出处。

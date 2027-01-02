@@ -1,4 +1,5 @@
 import type { Attempt } from "../../domain/types";
+import { describeError, journal } from "../diagnostics/journal";
 
 export function assessment(attempt: Attempt) {
   if (typeof attempt.feedback?.score === "number" || attempt.feedback?.status === "auto_checked")
@@ -33,7 +34,8 @@ export function writeDraft(id: string, answer: string) {
   try {
     localStorage.setItem("axiom-draft-" + id, answer);
     drafts.delete(id);
-  } catch {
+  } catch (cause) {
+    if (!drafts.has(id)) journal.record("answer.draft", "error", describeError(cause));
     drafts.set(id, answer);
     persisted = false;
   }

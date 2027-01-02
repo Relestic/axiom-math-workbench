@@ -23,7 +23,7 @@ export function useBookAnalysis(book: LocalBook, onBusy: (busy: boolean) => void
   const { refreshLocal } = useAppData();
   const { chooseBook } = useStudyGuide();
   const { status } = useAIConnection();
-  const task = useOperation();
+  const task = useOperation("book.analyze");
   const job = useRef<Analysis | null>(null);
   const stopping = useRef(false);
   const [progress, setProgress] = useState("");
@@ -118,6 +118,7 @@ export function useBookAnalysis(book: LocalBook, onBusy: (busy: boolean) => void
               : "所选页码范围未发现可提取的定义或定理",
           );
       },
+      batch.mode,
     );
   }
 

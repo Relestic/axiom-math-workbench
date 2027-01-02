@@ -4,13 +4,14 @@ import type { CurriculumUnit } from "../../domain/types";
 import { useAIConnection } from "../ai/connection";
 import { useCardActivity } from "./useCardActivity";
 import { operationMessage } from "../../lib/operation";
+import { describeError, journal } from "../diagnostics/journal";
 import { generateCardExercises, generateCardProof, generateCardVisual } from "./localTextbooks";
 
 const preference = "axiom-auto-enrich";
 const steps = [
-  ["proof", "证明", generateCardProof],
-  ["visual", "配图", generateCardVisual],
-  ["exercises", "练习", generateCardExercises],
+  ["proof", "证明", generateCardProof, "proof.generate"],
+  ["visual", "配图", generateCardVisual, "visual.create"],
+  ["exercises", "练习", generateCardExercises, "exercise.create"],
 ] as const;
 
 function previousFailure(key: string) {
@@ -88,7 +89,7 @@ export function useCardEnrichment(unit: CurriculumUnit, hasDrawing: boolean) {
       setBusy(mode);
       const failures: string[] = [];
       try {
-        for (const [part, label, generate] of steps) {
+        for (const [part, label, generate, action] of steps) {
           if (!mounted.current || cancelled.current) break;
           if (
             mode === "automatic" &&
@@ -98,10 +99,13 @@ export function useCardEnrichment(unit: CurriculumUnit, hasDrawing: boolean) {
             break;
           }
           if (!latest.current[part]) continue;
+          const finish = journal.begin(action, { mode: "ai" });
           try {
             setProgress(`正在为本卡生成${label}…`);
             await generate(unit.id);
+            finish("ok");
           } catch (cause) {
+            finish("error", describeError(cause));
             failures.push(label + "：" + operationMessage(cause));
           }
         }

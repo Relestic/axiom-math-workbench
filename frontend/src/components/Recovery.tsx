@@ -1,5 +1,7 @@
 import { AlertCircle, RefreshCw, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { LogActions } from "../modules/diagnostics/Diagnostics";
+import { journal } from "../modules/diagnostics/journal";
 import "./recovery.css";
 
 export function Recovery({
@@ -31,17 +33,23 @@ export function Recovery({
           </button>
         )}
       </div>
-      {(retry || children) && (
-        <div className="recovery-actions">
-          {retry && (
-            <button type="button" className="btn" onClick={retry}>
-              <RefreshCw size={14} aria-hidden="true" />
-              {retryLabel}
-            </button>
-          )}
-          {children}
-        </div>
-      )}
+      <div className="recovery-actions">
+        {retry && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              journal.record("recovery.retry");
+              retry();
+            }}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            {retryLabel}
+          </button>
+        )}
+        {children}
+        <LogActions compact />
+      </div>
     </div>
   );
 }

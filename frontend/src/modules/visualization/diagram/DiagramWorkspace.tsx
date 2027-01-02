@@ -26,7 +26,7 @@ export default function DiagramWorkspace() {
   const [history, setHistory] = useState<DiagramScene[]>([]);
   const [message, setMessage] = useState("");
   const [storageError, setStorageError] = useState("");
-  const request = useOperation();
+  const request = useOperation("visual.edit");
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(scene)); setStorageError(""); }
     catch { setStorageError("浏览器无法保存图解。当前会话仍可使用。"); }

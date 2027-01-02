@@ -1,3 +1,4 @@
+import { diagnosticFetch } from "../diagnostics/network";
 import { apiFetch, apiUrl } from "../../lib/api";
 import { parseAIResult, type Scene } from "../../lib/plotScene";
 import type { SurfaceScene } from "./three-d/types";
@@ -36,7 +37,7 @@ export async function requestPlotChange(input: {
   history: { role: "user" | "assistant"; content: string }[];
   signal: AbortSignal;
 }): Promise<PlotAIResult> {
-  const response = await fetch(apiUrl("/api/ai/plot"), {
+  const response = await diagnosticFetch(apiUrl("/api/ai/plot"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal: input.signal,

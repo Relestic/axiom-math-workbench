@@ -1,3 +1,4 @@
+import { diagnosticFetch } from "../diagnostics/network";
 import { apiUrl } from "../../lib/api";
 import {
   replaceLearningStorage,
@@ -19,7 +20,7 @@ export class ArchiveUnavailable extends Error {}
 async function archiveRequest(path: string, init: RequestInit) {
   let response: Response;
   try {
-    response = await fetch(apiUrl(`${endpoint}/${path}`), init);
+    response = await diagnosticFetch(apiUrl(`${endpoint}/${path}`), init);
   } catch {
     throw new ArchiveUnavailable("无法连接本地 Python 服务。");
   }
