@@ -1,14 +1,16 @@
 # Axiom 公理 · 后端
 
-面向大学数学系本科生的数学学习工作台后端。根据项目根目录 `readme.md` 与 `design-reference/` 的 8 张原型图实现，覆盖从教材、定义与条件、图像探索、正反例、证明、练习与完整解答、复盘、练习热力图、知识地图、前置诊断到笔记与内容纠错的业务后端。
+工作台共用一套 Flask 后端。本机工作台使用 `portable_server.py` 提供同源前端、个人教材、学习卡片和本机作答。服务器模式使用账号、授权与课程发布接口。两种模式的启动方式和数据入口不同。
 
-> 这是可运行的**演示级 MVP 后端**，不是完整产品验收。内容为 8 个示例学习单元，不是完整教材；数值图像分析不构成数学证明；任务队列为单机线程版，部署形态与完整产品目标仍有差距。具体边界见文末。
+[从教材开始练习](../readme.md#从教材开始练习) · [本机接口与重试](docs/architecture.md#本机教材操作) · [诊断响应头](docs/architecture.md#请求诊断) · [测试计划](../qa/README.md)
 
 ## 1. 已实现的能力
 
 | 领域 | 实现 |
 | --- | --- |
 | 账号 | 邀请码注册、登录、JWT access token、刷新令牌轮换与重放检测、登出、改密、学生/管理员角色、资源归属检查 |
+| 本机学习 | 上传 PDF、分批分析、手动摘录、扫描页识别、本地或 AI 配图与出题、作答和自评 |
+| 问题排查 | 请求编号、应用耗时、受限的错误码与本机故障位置。JSON 导出由浏览器完成 |
 | 教材 | 教材/章节/片段、页码与定位锚点、PDF 上传与结构检查、页数估计、可选 PDF 文本提取、管理员按结构化文本导入、编辑与发布/撤回、修订快照 |
 | 知识卡片 | 定义、公式、量词拆解、符号表、条件逐项核对、证明思路与步骤、引用工具、教材页码、审核状态与版本 |
 | 经典案例 | 正例/反例/定理/构造、性质矩阵、被反驳命题、来源、图像类型与许可、展示限制、扩展标记 |
@@ -24,7 +26,7 @@
 | 管理 | 邀请码、账号、教材、知识点、证明、命题、经典案例、题目、图谱、发布/撤回、修订历史、审计日志 |
 | 文档 | `/api/openapi.json`、`/api/docs`、`docs/verification.md` |
 
-接口总数 100（含 2 个与既有前端兼容的本地 AI 接口）。没有实现的前端专用功能（如浏览器本地草稿、Plotly 绘制）仍由前端负责。
+未配置模型时，本机分析、函数配图、按原文生成要点图、函数求值和原文填空都可用。浏览器保留草稿，后端保存本机教材和已提交的作答。
 
 ## 2. 技术栈与离线说明
 
@@ -41,30 +43,27 @@
 | PDF | 使用固定版本的纯 Python 依赖 `pypdf` 逐页读取文字、页数和目录。文字过少的页面标记为需要 OCR，可在书桌内对照原页阅读。 |
 | 测试 | pytest 7 |
 
-**为什么不是 FastAPI？** 根 `readme.md` 把 FastAPI 列为候选方案，同时要求“工程阶段选择受支持的组合”。本机评审环境完全离线，没有 FastAPI/uvicorn/starlette 与 Celery/Alembic/pdfplumber，无法安装。因此使用同一台机器已具备的 Flask + Pydantic + SQLAlchemy 实现同样的模块化单体边界：`api/`（入口）→ `modules/`（业务）→ `adapters/`（模型、数学、文件、PDF）→ `models/`（持久化）。业务层不依赖 Flask 的请求对象，迁移到 FastAPI 时主要替换 API 层与错误处理，数据库和业务服务可以保留。
-
 ## 3. 快速启动
 
-要求 Python 3.11+。当前验证环境为 Python 3.12.7，已安装 Flask 3.0.3、SQLAlchemy 2.0.34、Pydantic 2.8.2、PyJWT 2.8.0、httpx 0.27.0、SymPy 1.13.2、pytest 7.4.4。
+### 完整本机工作台
+
+推荐 Python 3.12 和 Node.js 24。在仓库根目录按[源码启动说明](../readme.md#从当前源码启动)运行 `.\启动工作台.cmd --rebuild`。脚本构建同源前端并启动 `backend/portable_server.py`，默认使用 `http://127.0.0.1:5186/`。本机模式可使用默认空间或注册本机账号。复现导出日志、教材分析和切题问题时请用这个入口。
+
+### 独立开发服务器
+
+从仓库根目录进入后端。在初始化前根据 `.env.example` 配置本地开发环境。服务器使用独立的管理员凭据、密钥和邀请码。
 
 ```powershell
 cd backend
-copy .env.example .env
+python -m pip install -r requirements-dev.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# 编辑 .env 后再执行初始化
 python -m app.cli init
 python -m app.cli seed --demo
 python run.py
 ```
 
-打开：
-
-- **浏览器试用台（推荐先看这个）**：<http://127.0.0.1:8000/demo>，已预填演示账号，点按钮即可登录、查目录、看知识卡、提交作答
-- 健康检查：<http://127.0.0.1:8000/api/health>
-- API 文档：<http://127.0.0.1:8000/api/docs>
-- OpenAPI JSON：<http://127.0.0.1:8000/api/openapi.json>
-
-Windows 下也可以双击项目根目录的 `启动后端.cmd`。它会检查依赖、初始化数据库、写入种子数据并启动服务。
-
-管理员首次初始化前请设置 AXIOM_ADMIN_EMAIL 和 AXIOM_ADMIN_PASSWORD。服务器应设置独立的 AXIOM_SECRET_KEY 和 AXIOM_DEMO_INVITE_CODE。本机便携版不需要这些设置，也不提供固定演示密码。使用默认空间或注册本机账号即可。
+默认开发服务提供[健康检查](http://127.0.0.1:8000/api/health)。启用文档后可访问 [API 说明](http://127.0.0.1:8000/api/docs) 和 [OpenAPI JSON](http://127.0.0.1:8000/api/openapi.json)。
 
 ### 常用命令
 
@@ -75,7 +74,7 @@ python -m app.cli seed --demo         # 另建演示学生、8 条示例作答�
 python -m app.cli stats               # 内容与使用统计
 python -m app.cli invite --role student --days 7
 python -m app.cli reset --yes --demo  # 演示环境重置
-python -m pytest -q                   # 102 项测试
+python -m pytest -q                   # 后端测试
 ```
 
 ## 4. 配置
@@ -97,7 +96,7 @@ python -m pytest -q                   # 102 项测试
 | `AXIOM_MAX_UPLOAD_MB` | PDF 大小上限，默认 50 MB |
 | `AXIOM_TIMEZONE` | “今天”、连续打卡与活动热力图的时区，默认 `Asia/Shanghai` |
 
-模型密钥只在服务端读取；不会进入前端包、日志或 API 响应。
+服务器配置的模型密钥由后端读取。本机用户也可从顶栏 AI 徽章配置个人连接。排错时请用[诊断日志](../docs/troubleshooting.md)，不要上传 `.env`、密钥文件或数据库。
 
 DeepSeek 配置示例：
 
@@ -134,14 +133,15 @@ backend/
     workers/queue.py     任务表、Worker、处理器、用量统计
     seed/                8 单元内容、图、模板、32 道练习、诊断题
   migrations/            迁移器与版本（0001 baseline、0002 索引）
-  tests/                 102 项 pytest
+  tests/                 pytest 测试，含学习流程与请求诊断
   docs/verification.md   验证记录与限制
+  portable_server.py     本机工作台入口
   run.py                 开发服务入口
 ```
 
 ## 6. 接口概览
 
-完整契约见 `/api/docs` 或 `/api/openapi.json`。请求体使用 JSON；认证接口返回 `{access_token, refresh_token, user}`，业务接口使用 `Authorization: Bearer <access_token>`。错误统一为：
+本机书架的上传、分析、配图、出题和批改见[接口表](docs/architecture.md#本机教材操作)。服务器账号接口使用 `Authorization: Bearer <access_token>`。JSON 错误响应包含可关联请求的 `request_id`，`details` 按需返回。
 
 ```json
 {
@@ -205,10 +205,10 @@ curl -X POST http://127.0.0.1:8000/api/v1/attempts `
 
 - 用户函数先经过长度、标识符、禁用语法、自由符号与运算数量检查，再交给 SymPy 白名单解析；不执行 JavaScript/Python 字符串。
 - 所有采样分析都返回 `proof: false`，并在响应中说明“数值检查不构成证明”。Darboux 上下和不以采样极值冒充。
-- 练习反馈只有在模板提供 `answer_check` 时才做符号等价检查；一般证明保留 `needs_review`，明确说明不同但有效的证明不应因不匹配参考解答被判错。
+- 函数求值题检查最终结果，原文填空只核对规范化文字。证明题结构分和 AI 讲评仍需人工核对。
 - AI 图像修改返回严格 JSON，经 Pydantic + 场景校验后才可保存；保存失败会返回 409/422，不会覆盖当前场景。
 - 离线 `mock` Provider 只返回规则化结果，`/api/v1/ai/status` 和 ModelCall 记录会标明 `mock`；不能当作真实模型质量验证。
-- AI 生成的新反例/新题不会自动进入正式内容；接口只返回已审核经典案例，题目变式来自已审核模板并记录 `auto_checked` 校验。
+- 本机生成的练习保存在个人题库中，正式课程的内容发布仍走独立的审核流程。
 
 ## 9. 安全与运维
 
@@ -224,9 +224,9 @@ curl -X POST http://127.0.0.1:8000/api/v1/attempts `
 | 目标 | 当前状态 |
 | --- | --- |
 | FastAPI / Celery / RabbitMQ / Alembic / PostgreSQL | 未验证；用 Flask / 单机线程 / 自带迁移器 / SQLite 替代；接口和表结构可迁移 |
-| 任意 PDF 自动解析公式 | 未实现；只做结构检查、页数估计与可选纯文本提取，之后必须人工核对 |
+| 任意 PDF 自动解析公式 | 本地模式提取文字并识别明确的一元函数，可手动摘录或用支持看图的模型识别扫描页。复杂公式需对照原文确认 |
 | 真实模型联调 | DeepSeek 已用真实 key 实测：`/api/v1/ai/test` 与 `/api/ai/plot` 通过，模型回落显示 `deepseek-flash`。其他 OpenAI-compatible 供应商仍需各自验证。 |
-| AI 生成新题与反例 | 不自动交付；模板变式可交付，AI 候选需进入审核流程（当前未建独立审核 UI） |
+| AI 生成新题与反例 | 个人教材可生成配套练习，本机题库与正式发布内容分开管理 |
 | 完整教材与数学审核 | 只有 8 个示例单元；正式内容需替换、核对与审核 |
 | 学习效果、跨设备、PWA、移动端 | 未实现 |
 | 多进程任务队列与高并发 | 单进程限制，Worker 不支持水平扩展；生产需 Celery/Redis/RabbitMQ |
@@ -234,25 +234,21 @@ curl -X POST http://127.0.0.1:8000/api/v1/attempts `
 
 ## 11. 验证
 
+从仓库根目录运行下列测试。依赖见 `requirements-dev.txt`。
+
 ```powershell
 cd backend
+python -m pytest -q tests/test_guided_study.py tests/test_request_diagnostics.py
 python -m pytest -q
 ```
 
-当前结果：**102 passed**。覆盖账号/权限/刷新重放、内容与发布门禁、图谱、场景版本与冲突、受限表达式安全、数值分析、练习/作答/幂等/反馈、进度热力图、诊断、笔记/收藏/纠错、AI mock、任务、上传解析、OpenAPI 与安全用例。详细记录见 [`docs/verification.md`](docs/verification.md)。
+[后端验证记录](docs/verification.md)按时间保留历史结果。[验收计划](../qa/README.md)提供模拟断网、响应丢失和日志导出的浏览器测试。
 
 ## 12. 与前端的关系
 
-前端已在 2026-11-05 接入本后端，不再只是“契约预留”：
-
-- `frontend/src/pages/Auth.tsx` 提供登录、邀请码注册和离线降级；会话由 `frontend/src/lib/api.ts` 管理并自动刷新。
-- 登录成功后 `frontend/src/app/DataProvider.tsx` 拉取目录、知识点、练习、图谱、热力图、笔记、作答、收藏和诊断，经 `frontend/src/domain/mappers.ts` 映射给页面。页面只消费 `useAppData()`，不再原地替换模块常量。
-- 作答写入 `POST /api/v1/attempts`，复盘自评写入 `PATCH /api/v1/attempts/{id}`，笔记/收藏调用对应 API，诊断提交到 `/api/v1/diagnostic`。
-- AI 改图改用本后端的 `/api/ai/status` 与 `/api/ai/plot`；模型密钥只在 `backend/.env`。
-- 未连接后端时，登录页提供“离线演示”，回退到原有静态内容与 localStorage。
-- 仍未接入的前端部分：自由函数场景/观察的服务端保存、正反例曲线与性质矩阵的完全动态化、管理员内容界面。
-
-启动前后端：稳定本地预览双击项目根目录的 `启动本地预览.cmd`（`http://127.0.0.1:8080/`），完整演示双击 `启动完整演示.cmd`；或分别运行后端 `python run.py` 与前端 `npm run dev`。已验证无头 Chrome 登录、教材、练习、提交批改、写笔记和所有页面渲染，见 [`frontend/docs/verification.md`](../frontend/docs/verification.md)。
+- [前端数据层](../frontend/docs/architecture.md)根据账号模式选择本机目录或服务器数据。
+- 本机提交走 `POST /api/v1/local/attempts`，服务器账号提交走 `POST /api/v1/attempts`。草稿和选题由前端按题号、知识点分别保存。
+- [错误与日志](docs/architecture.md#请求诊断)通过响应头关联一次请求。排查本机问题时可以用报告中的 `requestId` 查找对应错误，浏览器不会下载服务端日志。
 
 ## 13. 在线预览（单端口 + 临时隧道）
 

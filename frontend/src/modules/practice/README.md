@@ -1,23 +1,27 @@
 # 练习与复盘模块
 
-> 迁移状态：边界已定义；当前页面/服务仍在现有目录，按 `MODULES.md` 的顺序逐步迁入，
-> 不复制第二套数据或场景契约。
+入口为 [练习页](../../pages/learning/Exercises.tsx) 与 [复盘页](../../pages/learning/Review.tsx)。模块负责选题、草稿、提示、解答、提交、反馈和自评。操作示例见[找回生成题](../../../../readme.md#找回生成题和草稿)。
 
-## 负责范围
+## 切题与草稿
 
-出题、提示、完整解答、作答、批改反馈、错因、自评与复盘。
+- [`ExerciseNavigation.tsx`](ExerciseNavigation.tsx) 将 `ai-variant` 和 `textbook-exercise` 放入生成题组。当前题是参数题且该知识点有生成题时，显示「返回生成题」。上次的题已不存在时，返回最新可用的生成题。
+- [`selection.ts`](selection.ts) 按知识点保存题号或参数值。只在生成题和参数题之间切换时更新 `.alternate`。连换多个参数不会改写生成题的返回目标。切题只选择已有的题，不调用出题接口。
+- [`submission.ts`](submission.ts) 按题号保存草稿。没有草稿时可回填最近提交，主动清空的空字符串会保留。写入失败时先保存在本页内存，离开前应另存。
 
-## 对外接口
+## 创建与提交
 
-`pages/learning/Exercises.tsx`、`Review.tsx`；`POST /api/v1/attempts`、`GET /exercises`、`/hint`、`/solution`。
+[`CardExerciseActions.tsx`](CardExerciseActions.tsx) 调用本机卡片出题。原模式重试沿用请求标识，若已经得到题号，只需重试加载。[`useAnswerSubmission.ts`](hooks/useAnswerSubmission.ts) 在同一次未修改的作答内复用提交标识，编辑后重置。反馈只对应当前题且首尾去空白后答案一致的最近一次提交。
 
-## 数据归属
+| 模式 | 提交 | 自评 |
+| --- | --- | --- |
+| 本机 | `POST /api/v1/local/attempts` | `PATCH /api/v1/local/attempts/{id}/self-rating` |
+| 服务器账号 | `POST /api/v1/attempts` | `PATCH /api/v1/attempts/{id}` |
 
-练习模块是 Exercise/Attempt 的唯一写入者；用户只能写自己的作答；进度模块只读 Attempt。
+本机函数求值检查最终表达式，原文填空忽略空白。自动检查、AI 讲评和自评状态由 `assessment` 统一判断。待核对的作答不直接标记为完成。
 
-## 验收标准
+## 验收
 
-计算题符号检查、证明结构分、无法解析不强行判错、幂等与越权测试通过。
+按[测试计划](../../../../qa/README.md)执行 A03、A04、B05、C04 和 C06。重点检查两道生成题的不同草稿、刷新后返回、不同知识点的选择隔离，以及批改响应丢失后只产生一条作答。
 
 ## 约束
 

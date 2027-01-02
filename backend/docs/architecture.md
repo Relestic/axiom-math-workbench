@@ -6,7 +6,7 @@
 
 ```text
 浏览器 / 前端
-   │  HTTPS + Bearer JWT
+   │  本机同源 HTTP 或服务器 HTTPS + Bearer JWT
    ▼
 Flask API（api/）
    │  权限、参数校验、统一错误、限流、请求 ID
@@ -16,6 +16,9 @@ Flask API（api/）
    ├─ graph_service        图谱状态、前置缺口、路径
    ├─ visual_service       模板、场景版本、观察
    ├─ conversation_service 受控对话动作
+   ├─ local_textbooks      本机书架、分批提卡和配图
+   ├─ reading_material     本地摘录、函数识别、求值题和填空题
+   ├─ local_practice       本机出题、变式、作答与自评
    ├─ exercise_service     练习、作答、反馈、变式
    ├─ progress_service     仪表盘、热力图、诊断、复习
    └─ ai_service           改图、解释、反馈、已审核案例
@@ -35,6 +38,19 @@ SQLite（默认）/ PostgreSQL        私有文件目录
 4. 业务服务执行查询/写入；SQLite 事务在请求结束前提交。
 5. 错误统一为 `{error:{code,message,details}, request_id}`；`ApiError`、HTTP 异常、完整性冲突和未捕获异常分别处理。
 6. `after_request` 添加安全头、CORS、请求 ID；`teardown_appcontext` 关闭请求 session。
+
+### 请求诊断
+
+[`app/__init__.py`](../app/__init__.py) 在请求开始时保存单调计时器读数，响应时添加请求编号和 API 耗时。[`app/errors.py`](../app/errors.py) 负责错误响应的分类。下表列出浏览器诊断报告使用的字段。
+
+| 响应头 | JSON 事件字段 | 约定 |
+| --- | --- | --- |
+| `X-Request-ID` | `requestId` | 默认生成 32 位十六进制编号。后端也接受符合约束的传入编号，前端导出仅保留 32 位十六进制值。 |
+| `Server-Timing` | `serverMs` | `/api/` 请求返回 `axiom;dur=...`，以毫秒计，不包括浏览器读取响应或网络传输。 |
+| `X-Axiom-Error-Code` | `errorCode` | 仅在错误码属于 `ERROR_STATUS` 时添加。前端对旧版错误正文中的代码同样进行筛选。 |
+| `X-Axiom-Fault` | `serverFault` | 只在本机模式且异常栈中有可识别的应用帧时提供，例如 `app.api.health:42`。不含完整文件路径、变量或异常说明。 |
+
+允许的跨源请求可通过 `Access-Control-Expose-Headers` 读取这些头。API 错误摘要记录请求编号、方法、路由模板和状态码，未匹配的路由写作 `unmatched`。完整性冲突只记录编号和错误类别，客户端收到 409。服务端运行日志与浏览器导出的 [JSON 诊断报告](../../docs/troubleshooting.md#读懂一份日志) 分开管理。浏览器不读取服务端日志文件。
 
 ## 3. 身份与权限
 
@@ -58,14 +74,29 @@ SQLite（默认）/ PostgreSQL        私有文件目录
 
 `content_revisions` 保存目标类型、ID、版本、快照、状态和审核人；发布/撤回都会写入一条新快照，不修改旧快照。当前没有“一键恢复旧版本”的 UI/接口，这是已知差距。
 
+### 本机教材操作
+
+本机书架与上面的管理员发布流程相互独立。[`local_only.py`](../app/api/local_only.py) 检查本机模式和回环访问条件，选择当前本机账号或默认空间。下列路径以 `/api/v1/local` 开头，路由见 [`local_workstation.py`](../app/api/local_workstation.py) 和 [`local_practice.py`](../app/api/local_practice.py)。
+
+| 操作 | 方法和相对路径 | 写入与重试 |
+| --- | --- | --- |
+| 加载本机内容 | `GET /bootstrap-extras` | 刷新书架、卡片、题库与作答。已拿到写入结果但刷新失败时，只重试读取。 |
+| 导入和阅读 | `POST /textbooks`、`GET /textbooks/{id}/file` | 上传使用 multipart 字段 `file`。单份限制取配置值与 50 MB 中较小者。同一用户重复上传相同内容可复用原教材。 |
+| OCR 和分析 | `POST /textbooks/{id}/ocr-pages`、`POST /textbooks/{id}/extract-cards` | 选页使用 `page_start`、`page_end`。分析模式有 `local`、`manual` 和 `ai`。手动摘录传 `text`，同一批 AI 分析重试复用 `Idempotency-Key`。 |
+| 卡片配图 | `POST /cards/{id}/visual`、`PUT /cards/{id}/visual` | 引导流程用 `preview: true` 先取候选配图。前端校验后才发 PUT，后端再次校验并保存。预览和保存是两次请求。 |
+| 创建习题 | `POST /cards/{id}/exercises` | 本地或 AI 生成使用 `mode`。同一任务重试复用正文的 `request_id`。已得到题号时直接选题并刷新目录。 |
+| 提交与自评 | `POST /attempts`、`PATCH /attempts/{id}/self-rating` | 提交优先取 `Idempotency-Key` 请求头，其次取正文的 `idempotency_key`。自评更新已有作答。 |
+
+**请求编号与重试标识用途不同。** 同一份答案重试会沿用原来的提交标识，但每次 HTTP 请求可以有新的 `X-Request-ID`。查一次请求用日志里的 `requestId`，检查是否重复入库用作答记录。页面停止等待不保证服务端事务回滚。
+
 ## 5. 练习与学习证据
 
 - 32 道种子变式来自 8 个已审核模板，每个变式带 `provenance`（模板、参数、模型/提示词版本为 null）与 `validation`（模板规则、解答存在、是否符号可检、证明不自动判分）。
 - 提交作答时：
   - 幂等键避免重复提交；
   - 合并客户端申报的提示/解答使用与后端记录的查看事件；
-  - 若有 `answer_check`，用 SymPy 判定等价（积分题忽略加法常数）；
-  - 否则给出可解释的结构提示，状态固定 `needs_review`，不判定“错误”。
+  - 本地求值题检查最终表达式，原文填空按 `source_text` 比较规范化后去除空白的文字。填空不做语义相似度判定。
+  - 证明类结构反馈需要人工核对。没有可靠的检查条件时保留待核对状态，可由学习者自评。
 - 事件表分离“查看提示/解答/提交/自评/反馈”，便于复盘与学习证据分析。
 - 掌握度是加权估计：自评理解 1.0、待定 0.35、需复习 0.1；看过解答 ×0.35、用过提示 ×0.8。它只用于排序复习，不是能力标签。
 
