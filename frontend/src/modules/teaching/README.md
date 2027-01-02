@@ -1,23 +1,23 @@
 # 教学内容模块
 
-> 迁移状态：边界已定义；当前页面/服务仍在现有目录，按 `MODULES.md` 的顺序逐步迁入，
-> 不复制第二套数据或场景契约。
+本机入口是 [教材书架](../../pages/LocalTextbook.tsx)。教学模块管理教材、卡片、出处和阅读，练习模块通过卡片编号引用内容。服务器课程的发布权限与本机个人教材分别处理。
 
-## 负责范围
+## 从上传到练习
 
-教材、知识点、定义/条件、定理、证明、经典正反例与出处。
+| 入口 | 负责的状态和失败处理 |
+| --- | --- |
+| [`BookUpload.tsx`](BookUpload.tsx) | 逐个处理文件，失败时保留原文件供当前页面重试，已成功的文件无需重复上传。 |
+| [`BookEntry.tsx`](BookEntry.tsx)、[`useBookAnalysis.ts`](useBookAnalysis.ts) | 选页、手动摘录、本地或 AI 分析。当前任务保存下一批起始页，已保存但目录加载失败时只需重试刷新。 |
+| [`localTextbooks.ts`](localTextbooks.ts) | 分批请求、扫描页识别、生成与保存配图、创建习题。截图识别只用于 AI 分析。 |
+| [`TextbookReader.tsx`](TextbookReader.tsx) | 在浏览器内置 PDF 阅读和 PDF.js 兼容阅读之间切换，定位当前卡片对应的原页。 |
+| [`useCardActivity.ts`](useCardActivity.ts)、[`useCardEnrichment.ts`](useCardEnrichment.ts) | 协调同一卡片上的手动生成与自动精配。已有手动绘图时不自动替换。 |
+| [`studyPath.ts`](../guidance/studyPath.ts) | 根据当前教材、卡片、图像、习题和反馈推导进度，不额外保存步骤号。 |
 
-## 对外接口
+本地分析按页摘录，可识别的一元函数用于绘制曲线和生成求值题。其他内容可生成要点图或原文填空。扫描页没有可提取文字时可手动摘录。详见[后端接口与重试约定](../../../../backend/docs/architecture.md#本机教材操作)。
 
-`pages/learning/Textbook.tsx`、`Proof.tsx`；`GET /api/v1/catalog`、`concepts/{id}`、`sections/{id}`、`proofs/{id}`。
+## 验收
 
-## 数据归属
-
-教学内容/管理员可写；其他模块只读，只能引用 concept_id / proof_step_ref。
-
-## 验收标准
-
-未发布内容对学生不可见；引用不存在的证明步骤失败；内容可追溯出处。
+使用[样本和测试计划](../../../../qa/README.md)验证 A01 至 A08。批量上传、断线续做、卡片选择、兼容阅读和自动精配的回归用例见 [`test_study_flow.py`](../../../../qa/test_study_flow.py)。
 
 ## 约束
 

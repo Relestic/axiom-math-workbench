@@ -1,6 +1,6 @@
 # 可视化模块（visualization）
 
-负责二维函数工作区、三维曲面和它们共享的场景/AI 修改边界。AI 提示词与结果校验属于本模块；模型连接、超时、错误结构与用量统计属于共享 `backend/app/adapters/llm.py`。
+负责二维函数、三维曲面、文字图解，以及卡片配图与手动场景的衔接。AI 提示词与结果校验属于本模块；模型连接、超时、错误结构与用量统计属于共享 `backend/app/adapters/llm.py`。
 
 ## 目录
 
@@ -9,6 +9,9 @@ visualization/
   components/        公式编辑器、参数面板、图表、观察记录入口
   two-d/             二维函数工作区页面（组合组件与 hook）
   three-d/           三维曲面、SVG 投影、视角、人工/AI 修改
+  diagram/           文字图解、结构校验与取消生成
+  cardVisual.ts      卡片配图的结构校验
+  useCardBoards.ts   卡片与黑板的关联
   scene/             场景类型、加载、统一校验入口
   hooks/             页面状态、伴学动作执行、撤销、localStorage 恢复
   api.ts             可视化相关 AI 请求
@@ -19,12 +22,12 @@ visualization/
 
 | 入口 | 输入 | 输出 | 说明 |
 | --- | --- | --- | --- |
-| `two-d/FunctionWorkspace` | `onNavigate`、`onSaveNote`、`notify` | 页面 | 现有 `/explore` 页面入口；`pages/FunctionWorkspace.tsx` 仅重新导出 |
-| `three-d/SurfaceWorkspace` | 无 | 页面 | 现有 `/surface` 页面入口 |
+| `two-d/FunctionWorkspace` | `onNavigate`、`onSaveNote`、`notify` | 页面 | `#desk/explore` 页面入口；`pages/FunctionWorkspace.tsx` 仅重新导出 |
+| `three-d/SurfaceWorkspace` | 无 | 页面 | `#desk/surface` 页面入口 |
 | `scene/functionScene` | `unknown` | 已校验的 `Scene` | `applyFunctionScene` 是唯一写入口 |
 | `applyFunctionActions` / `applySurfaceActions` | 当前场景、小刻 局部动作、提交回调 | 成功、无变化或中文拒绝原因 | 在临时场景上依次校验，一组动作只提交一次 |
 | `api.requestPlotChange` | 消息、当前 `Scene`、历史、`AbortSignal` | `{message, scene}` | 调 `/api/ai/plot` |
-| `api.requestSurfaceChange` | 消息、当前 `SurfaceScene`、历史 | `{message, scene}` | 调 `/api/v1/ai/surface` |
+| `api.requestSurfaceChange` | 消息、当前 `SurfaceScene`、历史 | `{message, scene}` | 按模式调 `/api/v1/ai/local-surface` 或 `/api/v1/ai/surface` |
 | `api.fetchAIStatus` / `testAIConnection` | — | 状态/延迟 | `/api/ai/status`、`/api/v1/ai/test` |
 
 `Scene` 的规范定义仍在共享的 `frontend/src/lib/plotScene.ts`（二维）和
@@ -56,17 +59,21 @@ AI 返回  ─┼─> applyFunctionScene / normalizeSurfaceScene ─> React 状�
 - 每次成功修改进入同一撤销栈；
 - 刷新时只加载通过校验的持久化场景。
 
+## 卡片配图和失败恢复
+
+[教材模块](../teaching/README.md)请求配图预览。前端用 `cardVisualSchema` 检查候选结果，确认未取消后才提交保存。手工编辑过的图像也参与学习进度判断，自动精配会跳过已有绘图。交互图渲染失败时可以查看静态图并重试。小刻指令和图解的恢复方式见[使用说明](../../../docs/ai-functions.md)。
+
 ## 验收
 
 1. `npm test`：共享场景校验与表达式测试。
 2. `npm run build:online`：二维/三维懒加载 chunk 正常。
 3. 手动回归：
-   - 打开 `/explore`，修改公式/参数后应用，撤销恢复；
+   - 打开 `#desk/explore`，修改公式/参数后应用，撤销恢复；
    - 刷新页面恢复最近场景；
    - 输入非法范围，图像保持不变并显示错误；
    - AI 改图后，公式、参数、范围和撤销栈一起更新；
-   - 打开 `/surface`，拖动旋转、AI 改曲面与视角。
-4. 当前实测记录见 [`frontend/docs/verification.md`](../../../docs/verification.md)。
+   - 打开 `#desk/surface`，拖动旋转、AI 改曲面与视角。
+4. [测试计划 C05](../../../../qa/README.md)覆盖 AI 配图失败、延迟返回、取消和小刻撤销。另见[前端验证记录](../../../docs/verification.md)。
 
 ## 不负责
 

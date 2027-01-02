@@ -2,15 +2,18 @@
 
 这份文档是拆分项目的总契约。代码可以逐步迁移，但模块的“负责范围、对外接口、数据归属、验收标准”以本文为准。
 
+[本机工作台使用说明](readme.md#从教材开始练习) · [异常恢复和日志](docs/troubleshooting.md) · [验收计划](qa/README.md)
+
 ## 0. 模块地图
 
 | 模块 | 负责 | 当前前端入口 | 当前后端 |
 | --- | --- | --- | --- |
 | 教材学习引导 | 根据教材、卡片、图像、习题和作答推导进度 | `modules/guidance/`、`pages/LocalTextbook.tsx` | `api/local_workstation.py`、`modules/local_textbooks.py`、`modules/reading_material.py` |
-| 教学内容 | 教材、知识点、定义、定理、证明、经典正反例、出处 | `pages/Learning.tsx`、`pages/Exploration.tsx` 中的经典内容 | `content`/`catalog`/`exercises` 的知识内容接口 |
+| 教学内容 | 教材、知识点、定义、定理、证明、经典正反例、出处 | [`modules/teaching/`](frontend/src/modules/teaching/README.md)、`pages/Learning.tsx` | `local_workstation` 以及 `content`、`catalog` 接口 |
 | 数学可视化 | 二维函数、三维曲面、参数、场景、撤销、AI 对话改图 | `modules/visualization/` | `api/ai.py`、`schemas/visual.py`、`schemas/surface.py` |
-| 练习与复盘 | 出题、提示、完整解答、作答、反馈、复盘 | `pages/learning/Exercises.tsx`、`Review.tsx` | `api/exercises.py`、`modules/exercise_service.py` |
-| 学习进度 | 掌握度、诊断、复习计划、工作台、图谱学习状态 | `pages/Dashboard.tsx`、`Diagnostic.tsx`、`maps/` | `modules/progress_service.py`、`graph_service.py` |
+| 练习与复盘 | 出题、选题、草稿、作答、反馈、复盘 | [`modules/practice/`](frontend/src/modules/practice/README.md)、`pages/learning/Exercises.tsx` | `api/local_practice.py`、`api/exercises.py`、`modules/exercise_service.py` |
+| 学习进度 | 掌握度、复习计划、工作台、图谱学习状态 | `pages/Dashboard.tsx`、`pages/maps/` | `modules/progress_service.py`、`graph_service.py` |
+| 问题排查 | 记录操作、关联请求、导出诊断 JSON | [`modules/diagnostics/`](frontend/src/modules/diagnostics/)、`components/Recovery.tsx` | `app/__init__.py`、`app/errors.py` 提供请求元数据 |
 | 个人记录 | 笔记、收藏、观察记录、导出 | `pages/Notes.tsx`、复盘/观察入口 | `api/notes.py`、`api/bookmarks.py`、`visual` 观察接口 |
 | 账号与权限 | 登录、用户身份、管理员权限、数据归属 | `pages/Auth.tsx`、`app/DataProvider.tsx` 的会话部分 | `api/auth.py`、`auth.py`、`api/admin.py` |
 
@@ -36,11 +39,14 @@
 | 上传、分批分析与阅读 | `modules/teaching/BookUpload.tsx` 管理失败文件。`useBookAnalysis.ts` 保存本次任务的下一批页码。`localTextbooks.ts` 负责 HTTP 与分批处理。`TextbookReader.tsx` 提供浏览器阅读和 PDF.js 两种路径。 |
 | 重试和取消 | `lib/useOperation.ts` 只接收当前请求的结果，`components/Recovery.tsx` 呈现可操作的错误。`useCardActivity.ts` 协调同一卡片的手动生成与自动精配。配图先生成预览，校验通过后再提交。 |
 | 本地分析、配图和出题 | `backend/app/modules/reading_material.py` 集中处理按页摘录、受限表达式、要点图、精确求值与原文核对，不依赖模型。存储和授权由 `local_textbooks.py` 与 `local_practice.py` 负责。 |
+| 切换参数题和生成题 | `modules/practice/ExerciseNavigation.tsx` 按当前知识点分组。`selection.ts` 只在跨题型选择时更新返回目标。`submission.ts` 按题号保存草稿。 |
 | 作答和反馈 | `modules/practice/hooks/useAnswerSubmission.ts` 维护答案与提交状态。`submission.ts` 判断当前答案是否仍对应最近作答。`GradingResult.tsx` 展示自动批改、AI 讲评或自评。后端判分入口为 `exercise_service.py`。 |
 
 同一批 AI 分析重复请求时复用 `Idempotency-Key`，服务端只记录卡片 ID。出题与作答重试分别复用请求标识和提交标识。若数据已保存、只是书架刷新失败，仅重新加载目录。修改这些逻辑时，连同 `frontend/tests/study-path.test.mjs`、`backend/tests/test_guided_study.py` 及 `qa/test_study_flow.py` 一起验证。
 
 ### 问题排查与日志导出
+
+[前端事件记录](frontend/docs/architecture.md#增加诊断记录)与[后端响应头](backend/docs/architecture.md#请求诊断)通过请求编号关联。学习进度模块中的诊断题、用于迁移的学习存档、用于排错的 JSON 各自独立。
 
 - `frontend/src/modules/diagnostics/journal.ts` 统一校验新事件和从 `sessionStorage` 恢复的事件，最多 200 条。进行中的操作按开始顺序保留，刷新时未结束的操作标为 `interrupted`。异步回调不会把已清空的事件写回来。
 - `endpoints.ts` 只输出登记过的接口模板，未登记的路径记为 `other`。由 `network.ts` 记录请求结果，沿用原处理器读取响应，不复制文件流。新增界面操作请使用固定的动作代码，不传用户文本、原始报错或业务对象。
@@ -113,6 +119,6 @@
 ## 9. 迁移顺序与当前状态
 
 1. **可视化工作区（已完成第一步）**：`FunctionWorkspace` 拆为 `components/` + `hooks/useFunctionWorkspace` + `scene/` + `two-d/`；三维页面迁入 `three-d/`；AI 请求集中到 `api.ts`。页面入口保留 `pages/FunctionWorkspace.tsx` 兼容导出。
-2. **数据管理（下一步）**：把 `DataProvider` 的练习、记录、进度、身份操作提取为模块 hooks；`DataProvider` 只保留组合、刷新和错误边界。
+2. **数据管理**。`DataProvider` 组合各模块状态并协调刷新，`useLocalCatalog` 加载本机目录。新增练习操作时先查看 `modules/practice/hooks/`，避免重复维护题目和作答。
 3. **公共接口**：统一场景/题目/作答/知识点的字段与编号；前后端契约同一次变更、同一次验收。
 4. **任务与版本**：源码用 Git，每次任务一个可验收提交；发布 ZIP 由独立打包脚本生成，不把 `node_modules`、数据库、`.env` 或密钥放入版本库。现有命令是 `cd frontend && npm run package:windows`，产物写在 `releases/` 并且不进入 Git。

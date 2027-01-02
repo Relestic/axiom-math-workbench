@@ -1,5 +1,22 @@
 # 后端验证记录
 
+## 2027-01-02　本机教材与请求诊断
+
+代码基线为 [`fcf5e21`](https://github.com/Relestic/axiom-math-workbench/commit/fcf5e215a4ef551294f5441835d04d11260c6120)。Windows、Python 3.12.16、pytest 7.4.4。在 `backend/` 运行以下命令。
+
+| 命令 | 结果 |
+| --- | --- |
+| `python -m pytest -q tests/test_guided_study.py tests/test_request_diagnostics.py` | 25 项通过，已包含在全量测试中 |
+| `python -m pytest -q` | 286 项通过 |
+
+- [学习流程测试](../tests/test_guided_study.py)覆盖本地提取、配图、习题生成、提交与重试。额外用[单页 PDF](../../qa/fixtures/AX-FILE-17.pdf)验证从提取文字到计算题批改的路径。
+- [请求诊断测试](../tests/test_request_diagnostics.py)核对请求耗时、请求编号、受限错误码、故障位置的模式差异，以及数据库冲突摘要不含 SQL 和输入值。
+- [浏览器验证记录](../../frontend/docs/verification.md)覆盖实际导出行为，使用临时数据库和模拟模型。没有借此验证真实模型质量或生产环境性能。
+
+## 早期版本记录
+
+以下记录保留当时的依赖、测试数量和限制。当前启动方式和本机模式见[后端说明](../README.md)。
+
 - 验证日期：2026-11-05（Asia/Shanghai）
 - 环境：Windows，Python 3.12.7，Node 未参与后端
 - 依赖：Flask 3.0.3、Werkzeug 3.0.3、SQLAlchemy 2.0.34、Pydantic 2.8.2、PyJWT 2.8.0、httpx 0.27.0、SymPy 1.13.2、NumPy 1.26.4、pytest 7.4.4
